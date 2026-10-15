@@ -58,6 +58,14 @@ changes both the spread and total reinforcement; claims about spread alone requi
 an additional matched-total-reinforcement control. Exact reward, normalised reward
 and exact-match accuracy answer different questions here.
 
+The optional `adaptation.parameters.generalization.normalization = "column_sum"`
+divides each source-context kernel column by its sum. One earned reward is then
+distributed across destination contexts; frozen destinations retain their state
+and their shares are not redistributed. Omitting the option, or choosing `"none"`,
+preserves the source kernel. Normalized kernels require a demonstration or
+deliberate-variant source declaration. On the finite Gaussian line, normalization
+uses the actual column, including its boundary truncation.
+
 The conflict study separates three quantities: local reinforcement, participant
 utility and scalar task success. It asks whether useful coordination persists as
 utilities diverge and whether learning and population dynamics approach different

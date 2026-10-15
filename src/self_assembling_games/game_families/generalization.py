@@ -64,11 +64,18 @@ def validate(profile):
             if isinstance(p[key], bool) or not isinstance(p[key], (int, float)) or not math.isfinite(p[key]) or p[key] <= 0:
                 raise ValueError('Gaussian payoff height and width must be positive finite values')
     g = profile.learner.get('generalization', {})
+    if g.get('normalization', 'none') not in ('none', 'column_sum'):
+        raise ValueError('Generalization normalization must be none or column_sum')
+    if g.get('normalization') == 'column_sum' and profile.kind not in {
+        'demonstration', 'deliberate_variant',
+    }:
+        raise ValueError('Normalized generalization requires a deliberate variant or demonstration')
+    fields = set(g) - {'normalization'}
     if g.get('kind') == 'binary':
-        if len(coordinates) != 2 or set(g) != {'kind', 'alpha'} or isinstance(g.get('alpha'), bool) or not isinstance(g.get('alpha'), (int, float)) or not 0 <= g['alpha'] <= 1:
+        if len(coordinates) != 2 or fields != {'kind', 'alpha'} or isinstance(g.get('alpha'), bool) or not isinstance(g.get('alpha'), (int, float)) or not 0 <= g['alpha'] <= 1:
             raise ValueError('Binary generalization requires alpha in [0,1]')
     elif g.get('kind') == 'gaussian':
-        if set(g) != {'kind', 'width'} or isinstance(g.get('width'), bool) or not isinstance(g.get('width'), (int, float)) or not math.isfinite(g['width']) or g['width'] < 0:
+        if fields != {'kind', 'width'} or isinstance(g.get('width'), bool) or not isinstance(g.get('width'), (int, float)) or not math.isfinite(g['width']) or g['width'] < 0:
             raise ValueError('Gaussian generalization requires a finite nonnegative width')
     else:
         raise ValueError('Generalization requires a binary or Gaussian kernel')

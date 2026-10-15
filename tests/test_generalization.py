@@ -73,3 +73,67 @@ def test_resolved_defaults_window_and_ownership_remain_valid():
         system = declaration.instantiate(seed=4).advance(3)
         assert System.restore(system.snapshot()).snapshot() == system.snapshot()
         assert system._backend.simulation.runtime.owners == {'actor':'learner'}
+
+
+@pytest.mark.parametrize('preset,parameters,origin', [
+    ('oconnor.generalization.binary', {'alpha': .5}, 0),
+    ('oconnor.generalization.gaussian', {'width': 2}, 0),
+    ('oconnor.generalization.gaussian', {'width': 2}, 10),
+    ('oconnor.generalization.gaussian', {'width': 0}, 19),
+])
+def test_column_normalization_distributes_one_reward(preset, parameters, origin):
+    system = model(preset, source={'kind': 'deliberate_variant'}, adaptation={'parameters': {'generalization': {
+        **parameters, 'normalization': 'column_sum',
+    }}}).instantiate(seed=6)
+    sim = system._backend.simulation
+    rt = sim.runtime
+    decision = rt.decide('actor', origin, origin)
+    before = sum(table.total for table in rt.tables.values())
+    reinforce_contexts(rt, decision, Outcome(True, 2), sim.profile.parameters['coordinates'],
+                       sim.profile.learner['generalization'])
+    assert sum(table.total for table in rt.tables.values()) - before == pytest.approx(2)
+    restored = System.restore(system.snapshot())
+    system.advance(10)
+    restored.advance(10)
+    assert system.snapshot() == restored.snapshot()
+
+
+def test_normalization_does_not_redistribute_frozen_share():
+    system = model('oconnor.generalization.binary', source={'kind': 'deliberate_variant'}, adaptation={'parameters': {
+        'generalization': {'alpha': 1, 'normalization': 'column_sum'},
+    }}).instantiate()
+    rt = system._backend.simulation.runtime
+    rt.tables['actor/1'].frozen = True
+    decision = rt.decide('actor', 0, 0)
+    reinforce_contexts(rt, decision, Outcome(True, 2), [0, 1],
+                       {'kind': 'binary', 'alpha': 1, 'normalization': 'column_sum'})
+    assert rt.tables['actor/0'].total == 3
+    assert rt.tables['actor/1'].total == 2
+
+
+@pytest.mark.parametrize('value', ['row_sum', True, [], None])
+def test_invalid_normalization_rejected(value):
+    with pytest.raises(ValueError, match='normalization'):
+        model('oconnor.generalization.binary', adaptation={'parameters': {
+            'generalization': {'normalization': value},
+        }})
+
+
+def test_explicit_none_preserves_default_trajectory():
+    default = model('oconnor.generalization.gaussian').instantiate(seed=91).advance(50)
+    explicit = model('oconnor.generalization.gaussian', adaptation={'parameters': {
+        'generalization': {'normalization': 'none'},
+    }}).instantiate(seed=91).advance(50)
+    expected = default._backend.simulation.runtime.state()
+    actual = explicit._backend.simulation.runtime.state()
+    for table in actual['tables'].values():
+        assert table['learner']['generalization'].pop('normalization') == 'none'
+    assert actual == expected
+    assert default.evaluate() == explicit.evaluate()
+
+
+def test_normalization_requires_explicit_source_variant():
+    with pytest.raises(ValueError, match='deliberate variant'):
+        model('oconnor.generalization.binary', adaptation={'parameters': {
+            'generalization': {'normalization': 'column_sum'},
+        }})
