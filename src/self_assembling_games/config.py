@@ -5,6 +5,10 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 import tomllib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .domain import Experiment, Model
 
 
 def _decode_nulls(data):
@@ -60,7 +64,7 @@ def _encode_nulls(data):
     return result
 
 
-def merge(base: dict, overrides: dict) -> dict:
+def merge(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
     """Recursively merge tables; scalar values and arrays replace earlier values."""
     result = copy.deepcopy(base)
     for key, value in overrides.items():
@@ -71,7 +75,7 @@ def merge(base: dict, overrides: dict) -> dict:
     return result
 
 
-def from_dict(declaration: dict):
+def from_dict(declaration: dict[str, Any]) -> Model | Experiment:
     """Resolve a compact declaration or load an already resolved declaration."""
     from .domain import Experiment, Model, model
 
@@ -258,13 +262,13 @@ def _phased(data):
     })
 
 
-def load(path: str | Path):
+def load(path: str | Path) -> Model | Experiment:
     """Read TOML and resolve defaults without constructing or advancing a system."""
     with Path(path).open("rb") as stream:
         return from_dict(tomllib.load(stream))
 
 
-def dumps(value) -> str:
+def dumps(value: Model | Experiment | dict[str, Any]) -> str:
     """Write TOML using tomli-w, including nested tables and condition arrays."""
     import tomli_w
 
@@ -272,7 +276,8 @@ def dumps(value) -> str:
     return tomli_w.dumps(_encode_nulls(data))
 
 
-def save(value, path: str | Path) -> Path:
+def save(value: Model | Experiment | dict[str, Any], path: str | Path) -> Path:
+    """Write a Model, Experiment, or mapping as portable TOML."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(dumps(value), encoding="utf-8")

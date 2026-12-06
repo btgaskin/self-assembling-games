@@ -134,6 +134,7 @@ def inquiry_encounter(model_instance: ModelInstance) -> Outcome:
 
 
 def validate(profile):
+    import math
 
     p = profile.parameters
     if profile.model in {"VIS", "STAG", "FFSR"} and p.get("schedule") not in {
@@ -145,19 +146,70 @@ def validate(profile):
     if profile.model in {"VIS", "STAG", "FFSR"} and p["agents"] < 2:
         raise ValueError("Visiting networks need at least two agents")
 
-    if profile.model == "STAG" and (
-        len(p["types"]) != p["agents"]
-        or any(t not in {"stag", "hare"} for t in p["types"])
-    ):
-        raise ValueError("STAG requires a stag/hare type for each agent")
+    if profile.model == "VIS":
+        payoff = p.get("payoff")
+        if (
+            isinstance(payoff, bool)
+            or not isinstance(payoff, (int, float))
+            or not math.isfinite(payoff)
+            or (profile.learner["rule"] in {"R1", "BOUNDED"} and payoff < 0)
+        ):
+            raise ValueError("VIS payoff must be finite and valid for the learner")
+        if type(p.get("reciprocal")) is not bool:
+            raise ValueError("VIS reciprocal must be a Boolean")
+
+    if profile.model == "STAG":
+        types = p.get("types")
+        if (
+            not isinstance(types, list)
+            or len(types) != p["agents"]
+            or any(t not in {"stag", "hare"} for t in types)
+        ):
+            raise ValueError("STAG requires a stag/hare type for each agent")
+        if type(p.get("reciprocal")) is not bool:
+            raise ValueError("STAG reciprocal must be a Boolean")
 
     if profile.model == "FFSR":
-        if not 0 < p["retention"] <= 1 or not 0 <= p["error"] <= 1:
+        if (
+            isinstance(p["retention"], bool)
+            or not isinstance(p["retention"], (int, float))
+            or not math.isfinite(p["retention"])
+            or not 0 < p["retention"] <= 1
+            or isinstance(p["error"], bool)
+            or not isinstance(p["error"], (int, float))
+            or not math.isfinite(p["error"])
+            or not 0 <= p["error"] <= 1
+        ):
             raise ValueError("Invalid FFSR retention/error")
+        learner_error = profile.learner.get("error", 0.0)
+        if (
+            isinstance(learner_error, bool)
+            or not isinstance(learner_error, (int, float))
+            or not math.isfinite(learner_error)
+            or not math.isclose(p["error"], learner_error, rel_tol=0.0, abs_tol=1e-12)
+        ):
+            raise ValueError(
+                "FFSR parameters.error must match learner.error; action error is governed by learner.error"
+            )
+        if (
+            isinstance(p["floor"], bool)
+            or not isinstance(p["floor"], (int, float))
+            or not math.isfinite(p["floor"])
+            or p["floor"] <= 0
+        ):
+            raise ValueError("FFSR floor must be finite and positive")
 
     if profile.model == "INQ":
         for name in ["epistemic", "social"]:
             if name in p and (
-                len(p[name]) != p["agents"] or any(not 0 <= x <= 1 for x in p[name])
+                not isinstance(p[name], list)
+                or len(p[name]) != p["agents"]
+                or any(
+                    isinstance(x, bool)
+                    or not isinstance(x, (int, float))
+                    or not math.isfinite(x)
+                    or not 0 <= x <= 1
+                    for x in p[name]
+                )
             ):
                 raise ValueError(f"{name} needs one probability per inquirer")

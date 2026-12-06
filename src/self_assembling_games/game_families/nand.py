@@ -33,4 +33,10 @@ def encounter(model_instance: ModelInstance) -> Outcome:
 
 
 def validate(profile):
-    pass
+    table = profile.parameters.get("truth_table", [1, 1, 1, 0])
+    if (
+        not isinstance(table, (list, tuple))
+        or len(table) != 4
+        or any(type(v) is not int or v not in (0, 1) for v in table)
+    ):
+        raise ValueError("NAND truth_table must contain four binary integers")

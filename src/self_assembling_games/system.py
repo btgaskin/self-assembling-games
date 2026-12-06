@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import copy
 import hashlib
 import inspect
 import json
 from pathlib import Path
+from typing import Any
 
 from .domain import Model, provider
 from .simulation import atomic_json, digest, provenance
 
 
-def _identity(runtime):
+def _identity(runtime: str) -> dict[str, str | None]:
     module = provider(runtime)
     path = inspect.getsourcefile(module)
     return {
@@ -22,7 +24,14 @@ def _identity(runtime):
 
 
 class System:
-    def __init__(self, model, seed=0, protocol=None):
+    """Bound running state for a resolved Model, with inspection and checkpoints."""
+
+    def __init__(
+        self,
+        model: Model | dict[str, Any],
+        seed: int = 0,
+        protocol: dict[str, Any] | None = None,
+    ) -> None:
         if type(seed) is not int or seed < 0:
             raise ValueError("Seed must be a nonnegative integer")
         self.model = model if isinstance(model, Model) else Model.from_dict(model)
@@ -34,50 +43,62 @@ class System:
         )
 
     @property
-    def clock(self):
+    def clock(self) -> str:
+        """Return the native simulation clock name (encounters, generations, or time)."""
         return self._backend.clock
 
     @property
-    def position(self):
+    def position(self) -> int | float:
+        """Return the current elapsed position on the native simulation clock."""
         return self._backend.position
 
     @property
-    def status(self):
+    def status(self) -> str:
+        """Return the current lifecycle status of the underlying backend."""
         return self._backend.status
 
-    def advance(self, amount):
+    def advance(self, amount: int | float) -> System:
+        """Advance the system by ``amount`` native clock units and return ``self``."""
         self._backend.advance(amount)
         return self
 
-    def step_stage(self):
+    def step_stage(self) -> System:
+        """Execute one interaction stage on staged backends and return ``self``."""
         self._backend.step_stage()
         return self
 
-    def inspect(self):
+    def inspect(self) -> dict[str, Any]:
+        """Return a detached inspection snapshot of the current system state."""
         result = copy.deepcopy(self._backend.inspect())
         if hasattr(self, "lineage"):
             result["lifecycle"] = copy.deepcopy(self.lineage)
         return result
 
-    def fork(self):
+    def fork(self) -> System:
+        """Create an independent restored copy recording parent checkpoint lineage."""
         snapshot = self.snapshot()
         child = type(self).restore(snapshot)
         child.lineage = {"parent_checkpoint_hash": snapshot["checkpoint_hash"],
                          "operation": "fork"}
         return child
 
-    def set_trainable(self, modules, enabled):
+    def set_trainable(self, modules: Sequence[str], enabled: bool) -> System:
+        """Enable or disable learning on named modules and return ``self``."""
         from .transitions import set_trainable
 
         set_trainable(self, modules, enabled)
         return self
 
-    def transition(self, target_model, transition):
+    def transition(
+        self, target_model: Model | dict[str, Any], transition: dict[str, Any]
+    ) -> System:
+        """Carry state into ``target_model`` via ``transition`` without mutating ``self``."""
         from .transitions import transition_system
 
         return transition_system(self, target_model, transition)
 
-    def snapshot(self):
+    def snapshot(self) -> dict[str, Any]:
+        """Return a detached, integrity-hashed checkpoint dictionary."""
         data = self.model.to_dict()
         result = {
             "schema_version": 2,
@@ -94,14 +115,16 @@ class System:
         result["checkpoint_hash"] = digest(result)
         return copy.deepcopy(result)
 
-    def checkpoint(self, path):
+    def checkpoint(self, path: str | Path) -> Path:
+        """Write an integrity-hashed checkpoint JSON file atomically to ``path``."""
         atomic_json(Path(path), self.snapshot())
         return Path(path)
 
     @classmethod
-    def restore(cls, snapshot):
+    def restore(cls, snapshot: str | Path | dict[str, Any]) -> System:
+        """Restore a bound System from a checkpoint dictionary or JSON file path."""
         value = (
-            json.loads(Path(snapshot).read_text())
+            json.loads(Path(snapshot).read_text(encoding="utf-8"))
             if isinstance(snapshot, (str, Path))
             else copy.deepcopy(snapshot)
         )
@@ -126,7 +149,10 @@ class System:
         )
         return instance
 
-    def evaluate(self, protocol=None, **parameters):
+    def evaluate(
+        self, protocol: str | None = None, **parameters: Any
+    ) -> dict[str, Any]:
+        """Evaluate a detached copy of the current state without mutating RNG or policy."""
         # Evaluation owns a restored copy, including its RNG and controller state.
         data = self.model.to_dict()
         if protocol is not None:
@@ -139,5 +165,6 @@ class System:
         return copy.deepcopy(detached._backend.evaluate(**parameters))
 
 
-def evaluate(system, **parameters):
+def evaluate(system: System, **parameters: Any) -> dict[str, Any]:
+    """Evaluate a bound System on detached state."""
     return system.evaluate(**parameters)

@@ -605,6 +605,8 @@ def test_native_specification_overrides_and_custom_factory_use_standard_methods(
             **budgets,
         )
 
+    from self_assembling_games.finite_profiles import _CUSTOM_FACTORIES
+
     sg.register_finite_game(
         identifier,
         factory,
@@ -612,15 +614,18 @@ def test_native_specification_overrides_and_custom_factory_use_standard_methods(
         description="One locus, one effector",
         source="constructed:custom-fixture",
     )
-    spec = sg.ModelSpecification.resolve(
-        game=identifier,
-        game_parameters={},
-        realisation="population.multilocus",
-        realisation_parameters={
-            "genome": {"loci": [{"name": "gene", "alleles": [0, 1]}]},
-            "expression": {"plan_indices": {"individual": [0, 1]}},
-        },
-    )
-    custom = sg.build(spec)
-    assert custom.step()["after_census"] == pytest.approx([1 / 3, 2 / 3])
-    assert sg.restore_adaptive(custom.snapshot()).snapshot() == custom.snapshot()
+    try:
+        spec = sg.ModelSpecification.resolve(
+            game=identifier,
+            game_parameters={},
+            realisation="population.multilocus",
+            realisation_parameters={
+                "genome": {"loci": [{"name": "gene", "alleles": [0, 1]}]},
+                "expression": {"plan_indices": {"individual": [0, 1]}},
+            },
+        )
+        custom = sg.build(spec)
+        assert custom.step()["after_census"] == pytest.approx([1 / 3, 2 / 3])
+        assert sg.restore_adaptive(custom.snapshot()).snapshot() == custom.snapshot()
+    finally:
+        _CUSTOM_FACTORIES.pop(identifier, None)

@@ -12,7 +12,9 @@ from .simulation import Simulation, atomic_json, digest
 
 def replay_trace(path: str | Path) -> Simulation:
     events = [
-        json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()
+        json.loads(line)
+        for line in Path(path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
     ]
     if not events or events[0].get("event") != "trace_start":
         raise ValueError("A full trace starts with a checkpoint")

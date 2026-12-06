@@ -34,7 +34,7 @@ def _read(value):
         path = Path(value)
         if path.is_dir():
             path = path / ("component.json" if (path / "component.json").is_file() else "checkpoint.json")
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
     if isinstance(value, dict):
         return copy.deepcopy(value)
     if hasattr(value, "snapshot"):
@@ -225,7 +225,11 @@ def _evaluation(interface, tables):
     }
 
 
-def export_component(system_or_checkpoint, path, specification=None) -> Path:
+def export_component(
+    system_or_checkpoint: Any,
+    path: str | Path,
+    specification: dict[str, Any] | None = None,
+) -> Path:
     """Export a frozen NAND/ORD/ADD policy without changing its source state.
 
     ``specification`` may declare ``interface`` (NAND/ORD/ADD), ``modules``
@@ -354,7 +358,9 @@ def export_component(system_or_checkpoint, path, specification=None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     # Linking a complete neighbouring file publishes atomically and exclusively.
     # A concurrent exporter can never replace a different artifact at this path.
-    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as f:
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=target.parent, delete=False
+    ) as f:
         temporary = Path(f.name)
         try:
             json.dump(artifact, f, indent=2, sort_keys=True, allow_nan=False)
@@ -363,7 +369,7 @@ def export_component(system_or_checkpoint, path, specification=None) -> Path:
             try:
                 os.link(temporary, target)
             except FileExistsError:
-                if json.loads(target.read_text()) != artifact:
+                if json.loads(target.read_text(encoding="utf-8")) != artifact:
                     raise FileExistsError(f"Component artifact already exists: {target}") from None
         finally:
             temporary.unlink(missing_ok=True)

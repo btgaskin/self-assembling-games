@@ -434,7 +434,7 @@ def load_adaptive_profile(
     elif isinstance(value, dict):
         result = AdaptiveProfile(**copy.deepcopy(value))
     elif Path(value).is_file():
-        result = AdaptiveProfile(**json.loads(Path(value).read_text()))
+        result = AdaptiveProfile(**json.loads(Path(value).read_text(encoding="utf-8")))
     else:
         matches = [p for p in adaptive_profiles() if p["id"] == value]
         if not matches:

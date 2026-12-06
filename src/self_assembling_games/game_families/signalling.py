@@ -85,29 +85,67 @@ def validate(profile):
         n = p["states"]
         if "state_probabilities" in p:
             validate_distribution(p["state_probabilities"], n)
-        if "payoffs" in p and (
-            len(p["payoffs"]) != n
-            or any(len(row) != p["actions"] for row in p["payoffs"])
-        ):
-            raise ValueError("payoffs must have shape states × actions")
         if "payoffs" in p:
+            payoffs = p["payoffs"]
+            if (
+                not isinstance(payoffs, list)
+                or len(payoffs) != n
+                or any(
+                    not isinstance(row, list) or len(row) != p["actions"]
+                    for row in payoffs
+                )
+            ):
+                raise ValueError("payoffs must have shape states × actions")
             if "success_matrix" not in p:
                 raise ValueError("Custom payoffs require a separate success_matrix")
             if any(
-                not math.isfinite(value)
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
                 or (rule == "R1" and value < 0 and not has_separate_payoffs(p))
-                for row in p["payoffs"]
+                for row in payoffs
                 for value in row
             ):
                 raise ValueError("Invalid payoff for the selected learner")
-        if "success_matrix" in p and (
-            len(p["success_matrix"]) != n
-            or any(
-                len(row) != p["actions"]
-                or any(value not in {False, True} for value in row)
-                for row in p["success_matrix"]
-            )
-        ):
-            raise ValueError("success_matrix must be a Boolean states × actions matrix")
+        if "success_matrix" in p:
+            success_matrix = p["success_matrix"]
+            allow_binary_numeric = has_separate_payoffs(p)
+            if (
+                not isinstance(success_matrix, list)
+                or len(success_matrix) != n
+                or any(
+                    not isinstance(row, list)
+                    or len(row) != p["actions"]
+                    or any(
+                        type(value) is not bool
+                        and not (
+                            allow_binary_numeric
+                            and isinstance(value, (int, float))
+                            and value in (0, 1)
+                        )
+                        for value in row
+                    )
+                    for row in success_matrix
+                )
+            ):
+                raise ValueError(
+                    "success_matrix must be a Boolean states × actions matrix"
+                )
         if "payoffs" not in p and n != p["actions"]:
             raise ValueError("Unequal states/actions require an explicit payoff matrix")
+        if profile.model == "CUE":
+            fixed_map = p.get("fixed_map")
+            if (
+                not isinstance(fixed_map, list)
+                or len(fixed_map) != n
+                or any(type(v) is not int or not 0 <= v < p["signals"] for v in fixed_map)
+            ):
+                raise ValueError("CUE fixed_map must assign a valid signal to each state")
+        if profile.model == "MAN":
+            fixed_map = p.get("fixed_map")
+            if (
+                not isinstance(fixed_map, list)
+                or len(fixed_map) != p["signals"]
+                or any(type(v) is not int or not 0 <= v < p["actions"] for v in fixed_map)
+            ):
+                raise ValueError("MAN fixed_map must assign a valid action to each signal")

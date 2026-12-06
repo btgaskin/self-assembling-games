@@ -576,6 +576,8 @@ def test_barrett_adapter_preserves_source_r1_trajectory_and_credit():
 
 
 def test_generic_game_registration_uses_existing_method_classes(tmp_path):
+    from self_assembling_games.finite_profiles import _CUSTOM_FACTORIES
+
     def factory(parameters, fixed_decisions, **budgets):
         def interaction(provider):
             act = provider.decide("animal", "choice")
@@ -599,11 +601,16 @@ def test_generic_game_registration_uses_existing_method_classes(tmp_path):
         description="One-decision fixture",
         source="test",
     )
-    p = AdaptiveProfile("generic", "TEST-BANDIT")
-    s = build_adaptive(p)
-    x = s.frequencies["animal"]
-    assert s.vector_field()["animal"] == pytest.approx(x * (np.array([0, 1]) - x[1]))
-    assert resume(s.checkpoint(tmp_path / "generic")).snapshot() == s.snapshot()
+    try:
+        p = AdaptiveProfile("generic", "TEST-BANDIT")
+        s = build_adaptive(p)
+        x = s.frequencies["animal"]
+        assert s.vector_field()["animal"] == pytest.approx(
+            x * (np.array([0, 1]) - x[1])
+        )
+        assert resume(s.checkpoint(tmp_path / "generic")).snapshot() == s.snapshot()
+    finally:
+        _CUSTOM_FACTORIES.pop("TEST-BANDIT", None)
 
 
 def test_resource_and_configuration_failures_are_explicit():

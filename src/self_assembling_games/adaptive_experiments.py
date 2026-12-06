@@ -92,7 +92,7 @@ def adaptive_ensemble(
         "threshold_comparison": "strictly_greater",
     }
     path = root / "ensemble.json"
-    if path.exists() and json.loads(path.read_text()) != manifest:
+    if path.exists() and json.loads(path.read_text(encoding="utf-8")) != manifest:
         raise ValueError("Existing ensemble has a different protocol")
     atomic_json(path, manifest)
     tasks = [

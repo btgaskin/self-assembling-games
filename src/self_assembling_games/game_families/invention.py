@@ -93,8 +93,23 @@ def encounter(model_instance: ModelInstance) -> Outcome:
 
 
 def validate(profile):
+    from ..registry import validate_distribution
 
     p = profile.parameters
+    if "state_probabilities" in p:
+        validate_distribution(p["state_probabilities"], p["n"])
+
+    learner_error = profile.learner.get("error", 0.0)
+    if (
+        set(profile.learner) - {"rule", "error"}
+        or isinstance(learner_error, bool)
+        or not isinstance(learner_error, (int, float))
+        or learner_error != 0
+    ):
+        raise ValueError(
+            f"{profile.model} uses proportional R1 without exploration error"
+        )
+
     if profile.model in {"ORD", "ADD"} and p.get("failed_row") not in {
         "discard",
         "retain",
@@ -104,8 +119,10 @@ def validate(profile):
     if profile.model == "ADD" and p["n"] != 6:
         raise ValueError("ADD's implemented domain is zero through five")
 
-    if profile.model == "INV" and p.get("forgetting"):
+    if profile.model == "INV" and "forgetting" in p and p["forgetting"] is not None:
         f = p["forgetting"]
+        if not isinstance(f, dict):
+            raise ValueError("Forgetting policy must be a mapping")
         needed = {
             "every",
             "mode",
@@ -116,8 +133,10 @@ def validate(profile):
         if needed - f.keys():
             raise ValueError("Forgetting requires " + ", ".join(sorted(needed)))
         if (
-            f["every"] <= 0
+            type(f["every"]) is not int
+            or f["every"] <= 0
             or f["mode"] not in {"type", "ball"}
+            or type(f["protect_mutator"]) is not bool
             or f["cleanup"] not in {"retain_receiver", "remove_orphan_receiver"}
             or f["protect_empty_urn"] is not True
         ):

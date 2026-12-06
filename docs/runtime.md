@@ -1,6 +1,9 @@
-# Runtime guide
+# Low-level runtime & legacy v0.1 CLI guide
 
-The package provides a serial reinforcement engine, a Python API, and the `sg` command. It keeps the whole book catalogue discoverable and distinguishes executable demonstrations from source-reproduction profiles.
+> [!NOTE]
+> For new experiments, multi-phase assembly lifecycles (`carry`, `compose`, `release_fixed`), immutable component exports (`export_component`), and reproducible TOML workspaces, use the **v0.2 workflow** documented in [Experiments & Phases](experiments.md) and [Architecture](architecture.md). In v0.2, `sg describe` inspects registered game IDs (such as `HIER`), presets, or TOML files, while `sg resolve` resolves presets and TOML files into canonical JSON declarations. This guide documents the underlying v0.1 numerical kernel API (`build`, `Simulation`, `export_template`) and legacy `sg` subcommands (`list`, `methods`, `inspect`, `ensemble`, `benchmark`, `replay`), which remain supported for backward compatibility and low-level inspection.
+
+The package provides a serial reinforcement engine, a Python API, and the `sg` command. It keeps the whole catalogue discoverable and distinguishes executable demonstrations from source-reproduction profiles.
 
 Each simulation executes through `model_instance.game`, `organisation`,
 `realisation`, and `specification`. The [domain-model guide](model.md) explains
@@ -41,7 +44,7 @@ The default weight is one per option. Basic state/signal/act identities are inte
 
 ## Families and profile kinds
 
-The model register has thirty-nine entries. Executable families include signaling, coding, NAND, hierarchy, cue reading, manipulation, invented vocabularies, template transfer, computation, finite/costly discourse, visiting networks, inquiry, bandits, nested learning, and attention.
+The encounter register has **forty-one entries** (34 executable families across Barrett B2–B12 plus the LaCroix and O'Connor extensions, and 58 encounter profiles). Executable families include signaling, coding, NAND, hierarchy, cue reading, manipulation, invented vocabularies, template transfer, computation, finite/costly discourse, visiting networks, inquiry, bandits, nested learning, attention, contextual logical composition (`LC-LOG`), and cross-context generalization (`GEN-APPROX`).
 
 Demonstrations requiring choices beyond the book label them explicitly: pair-row failure handling, the frozen-vocabulary export policy, FFSR decay/error timing, bounded propensities, distractor laws, dialogue history/costs, and Monty Hall host behavior. ATT-B has distinct `source_value` and `value` profiles.
 

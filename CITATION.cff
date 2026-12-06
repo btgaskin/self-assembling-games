@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software or its model specifications, please cite it using these metadata."
+type: software
+title: "self-assembling-games"
+version: 0.2.0
+date-released: 2026-12-06
+license: MIT
+repository-code: "https://github.com/btgaskin/self-assembling-games"
+url: "https://github.com/btgaskin/self-assembling-games"
+authors:
+  - family-names: "Gaskin"
+    given-names: "Ben"
+abstract: >-
+  A source-grounded research library for studying self-assembling games—how
+  organized interactions, signaling conventions, compositionality, computation,
+  and inquiry assemble recursively from adaptive decisions across conditional
+  reinforcement, population dynamics, multilocus genetics, situated worlds, and
+  molecular realisations.
+keywords:
+  - self-assembling games
+  - signaling games
+  - evolutionary game theory
+  - reinforcement learning
+  - compositionality
+  - multilocus population genetics
+  - artificial life

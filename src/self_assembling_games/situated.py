@@ -331,6 +331,10 @@ def resolve_model(identifier, overrides=None) -> dict[str, Any]:
         values = model["source"].get(name)
         if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
             raise ValueError(f"Situated source {name} must be a list of strings")
+    from .sources import references
+    resolved_references = references(model["source"]["identifiers"])
+    if resolved_references:
+        model["source"]["references"] = resolved_references
     _json_copy(model)
     return model
 

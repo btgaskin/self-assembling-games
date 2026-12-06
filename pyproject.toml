@@ -1,13 +1,42 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "self-assembling-games"
 version = "0.2.0"
-description = "Self-assembling games with source-grounded models, reinforcement learning, and evolutionary dynamics"
+description = "A research library for self-assembling games: emergent coordination, signaling, compositionality, computation, and inquiry across adaptive and material realisations"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Ben Gaskin"}]
 requires-python = ">=3.11"
+keywords = [
+    "self-assembling-games",
+    "signaling-games",
+    "evolutionary-game-theory",
+    "reinforcement-learning",
+    "compositionality",
+    "population-genetics",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Artificial Life",
+    "Typing :: Typed",
+]
 dependencies = ["numpy>=1.26", "tomli-w>=1.2"]
+
+[project.urls]
+Homepage = "https://github.com/btgaskin/self-assembling-games"
+Repository = "https://github.com/btgaskin/self-assembling-games"
+Documentation = "https://github.com/btgaskin/self-assembling-games/tree/main/docs"
+Issues = "https://github.com/btgaskin/self-assembling-games/issues"
 
 [project.optional-dependencies]
 evolution = ["scipy>=1.11"]
@@ -21,7 +50,7 @@ sg = "self_assembling_games.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-self_assembling_games = ["data/*.json"]
+self_assembling_games = ["data/*.json", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

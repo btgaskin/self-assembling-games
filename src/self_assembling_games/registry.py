@@ -25,21 +25,29 @@ RULES = {
 
 
 def catalogue() -> list[dict[str, Any]]:
-    return json.loads(files(__package__).joinpath("data/catalogue.json").read_text())
+    return json.loads(
+        files(__package__).joinpath("data/catalogue.json").read_text(encoding="utf-8")
+    )
 
 
 def profiles() -> list[dict[str, Any]]:
     from .conflict_profiles import conflict_profiles
 
     return (
-        json.loads(files(__package__).joinpath("data/profiles.json").read_text())
+        json.loads(
+            files(__package__)
+            .joinpath("data/profiles.json")
+            .read_text(encoding="utf-8")
+        )
         + conflict_profiles()
     )
 
 
 def reproduction_protocols() -> list[dict[str, Any]]:
     return json.loads(
-        files(__package__).joinpath("data/reproductions.json").read_text()
+        files(__package__)
+        .joinpath("data/reproductions.json")
+        .read_text(encoding="utf-8")
     )
 
 
@@ -67,8 +75,15 @@ def validate_distribution(values: list[float], count: int) -> None:
     import math
 
     if (
-        len(values) != count
-        or any(not math.isfinite(x) or x < 0 for x in values)
+        not isinstance(values, (list, tuple))
+        or len(values) != count
+        or any(
+            isinstance(x, bool)
+            or not isinstance(x, (int, float))
+            or not math.isfinite(x)
+            or x < 0
+            for x in values
+        )
         or not math.isclose(sum(values), 1, rel_tol=1e-12, abs_tol=1e-12)
     ):
         raise ValueError("Invalid probability distribution")
@@ -88,7 +103,7 @@ def load_profile(identifier: str | Path | dict[str, Any] | Profile) -> Profile:
     else:
         path = Path(identifier)
         if path.is_file():
-            profile = Profile(**json.loads(path.read_text()))
+            profile = Profile(**json.loads(path.read_text(encoding="utf-8")))
         else:
             matches = [p for p in profiles() if p["id"] == str(identifier)]
             if not matches:

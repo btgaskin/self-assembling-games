@@ -58,11 +58,13 @@ _CASES = [
     ("ML-TRANSFER", "derived_task", ["boolean"], "NAND is an externally scored truth relation.", "Retained fixed NAND template plus two separately inherited input adapters."),
     ("ML-COMPOSE", "derived_task", ["boolean"], "Parity can be supplied as a Boolean truth table.", "Three preformed interface variants and their multilocus compatibility relation."),
     ("ECG", "needs_organisation", [], "Chemical task trials supply discrete observations and responses.", "Private colour boards, ordinary movement/finish actions, two controllers and acquired-signal measurements."),
+    ("LC-LOG", "derived_task", ["context"], "Two single-feature context cues and inputs are encoded for one chemical controller.", "Executive activation, separate senders, a joint both-context rule, learned or stipulated relevance and symbolic pair decoding."),
+    ("GEN-APPROX", "derived_task", ["classification"], "Exact-match classification scores discrete encoded stimuli on one chemical pool.", "Explicit stimulus-similarity metric, graded proximity payoff, and cross-context reinforcement spreading."),
 ]
 
 
 def coverage() -> list[dict]:
-    """Return a fresh JSON-compatible inventory of all 49 catalogue cases."""
+    """Return a fresh JSON-compatible inventory of all registered catalogue cases."""
     return copy.deepcopy([
         {"id": identifier, "support": support, "tasks": tasks,
          "assumptions": [assumption], "requirements": [requirement]}

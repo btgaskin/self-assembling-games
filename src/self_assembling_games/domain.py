@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 import importlib
 import json
 import math
-from dataclasses import dataclass
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .system import System
 
 
-def provider(runtime):
+def provider(runtime: str) -> ModuleType:
     """Resolve built-in or importable provider modules in a fresh process."""
     name = {"builtin": ".builtin", "situated": ".situated"}.get(runtime, runtime)
     return importlib.import_module(name, __package__)
 
 
-def _encode(value):
+def _encode(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -24,11 +30,12 @@ class Model:
 
     _json: str
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise TypeError("Use the resolving helper or from_dict")
 
     @classmethod
-    def from_dict(cls, value):
+    def from_dict(cls, value: dict[str, Any]) -> Model:
+        """Validate and resolve a full schema 2 model dictionary into a Model."""
         data = json.loads(_encode(value))
         for key in (
             "id",
@@ -81,19 +88,25 @@ class Model:
         object.__setattr__(result, "_json", _encode(data))
         return result
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
+        """Return a detached, JSON-serializable dictionary of this Model."""
         return json.loads(self._json)
 
     @property
-    def id(self):
+    def id(self) -> str:
+        """Return the resolved model or preset identifier."""
         return self.to_dict()["id"]
 
-    def instantiate(self, seed=0, protocol=None):
+    def instantiate(
+        self, seed: int = 0, protocol: dict[str, Any] | None = None
+    ) -> System:
+        """Create a mutable System bound to this Model for ``seed``."""
         from .system import System
 
         return System(self, seed=seed, protocol=protocol)
 
-    def inspect(self):
+    def inspect(self) -> dict[str, Any]:
+        """Return a detached dictionary view of this Model's resolved declaration."""
         return self.to_dict()
 
 
@@ -103,11 +116,12 @@ class Experiment:
 
     _json: str
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise TypeError("Use the resolving helper or from_dict")
 
     @classmethod
-    def from_dict(cls, value):
+    def from_dict(cls, value: dict[str, Any]) -> Experiment:
+        """Validate a resolved schema 2 or schema 3 experiment dictionary."""
         data = json.loads(_encode(value))
         allowed = {
             "schema_version",
@@ -162,7 +176,8 @@ class Experiment:
         object.__setattr__(result, "_json", _encode(data))
         return result
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
+        """Return a detached, JSON-serializable dictionary of this Experiment."""
         return json.loads(self._json)
 
 
@@ -244,7 +259,8 @@ def _validate_phases(condition, analysis):
         previous[identifier] = phase
 
 
-def model(identifier, **overrides):
+def model(identifier: str | Model | dict[str, Any], **overrides: Any) -> Model:
+    """Resolve a preset identifier or declaration into an immutable Model."""
     if isinstance(identifier, Model):
         identifier = identifier.to_dict()
     runtime = (
@@ -262,15 +278,25 @@ def model(identifier, **overrides):
 
 
 def experiment(
-    model_or_preset=None,
+    model_or_preset: str | Model | dict[str, Any] | None = None,
     *,
-    seeds=None,
-    budget=None,
-    conditions=None,
-    workers=1,
-    analysis=None,
-    phases=None,
-):
+    seeds: Sequence[int] | None = None,
+    budget: int | float | None = None,
+    conditions: dict[str, dict[str, Any]] | None = None,
+    workers: int = 1,
+    analysis: dict[str, Any] | None = None,
+    phases: list[dict[str, Any]] | None = None,
+) -> Experiment:
+    """Resolve a single-phase (schema 2) or ordered-phase (schema 3) Experiment."""
+    if phases is None and model_or_preset is None:
+        raise ValueError("experiment() requires a model/preset or phases")
+    resolved_seeds: Any = (
+        [0]
+        if seeds is None
+        else list(seeds)
+        if isinstance(seeds, Sequence) and not isinstance(seeds, (str, bytes))
+        else seeds
+    )
     if phases is not None:
         if conditions is not None:
             raise ValueError("Declare phased conditions through config.from_dict")
@@ -278,7 +304,7 @@ def experiment(
 
         declaration = {
             "schema_version": 3, "phases": phases,
-            "seeds": [0] if seeds is None else seeds,
+            "seeds": resolved_seeds,
             "workers": workers, "analysis": analysis or {},
         }
         if model_or_preset is not None:
@@ -306,14 +332,15 @@ def experiment(
     return Experiment.from_dict(
         {
             "conditions": resolved,
-            "seeds": [0] if seeds is None else seeds,
+            "seeds": resolved_seeds,
             "workers": workers,
             "analysis": analysis or {},
         }
     )
 
 
-def resolve(value):
+def resolve(value: str | Model | Experiment | dict[str, Any]) -> dict[str, Any]:
+    """Return a detached, JSON-serializable dictionary for a Model or Experiment."""
     if isinstance(value, (Model, Experiment)):
         return value.to_dict()
     return model(value).to_dict()

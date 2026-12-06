@@ -1,5 +1,165 @@
 [
   {
+    "id": "B1",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 1: Self-Assembly and Games",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0001",
+    "url": "https://doi.org/10.1093/9780197793572.003.0001",
+    "scope": "core",
+    "protocol": "Printed pages 1–12; explanatory framework for self-assembling games"
+  },
+  {
+    "id": "B2",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 2: Learning to Signal",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0002",
+    "url": "https://doi.org/10.1093/9780197793572.003.0002",
+    "scope": "core",
+    "protocol": "Printed pages 13–37; Lewis–Skyrms signaling, reinforcement and alternative dynamics"
+  },
+  {
+    "id": "B3",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 3: Generalized Signaling Games",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0003",
+    "url": "https://doi.org/10.1093/9780197793572.003.0003",
+    "scope": "core",
+    "protocol": "Printed pages 38–55; coding, NAND and hierarchical composition"
+  },
+  {
+    "id": "B4",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 4: Assembling Games from Decisions",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0004",
+    "url": "https://doi.org/10.1093/9780197793572.003.0004",
+    "scope": "core",
+    "protocol": "Printed pages 56–69; cue reading, sensory manipulation and ritualization"
+  },
+  {
+    "id": "B5",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 5: Rule Following and Template Transfer",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0005",
+    "url": "https://doi.org/10.1093/9780197793572.003.0005",
+    "scope": "core",
+    "protocol": "Printed pages 70–96; ordering, analogy, partial training and logical template transfer"
+  },
+  {
+    "id": "B6",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 6: Modular Composition and the Evolution of Salience",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0006",
+    "url": "https://doi.org/10.1093/9780197793572.003.0006",
+    "scope": "core",
+    "protocol": "Printed pages 97–111; polymerization, source selection and self-assembling coding"
+  },
+  {
+    "id": "B7",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 7: The Self-Assembly of Computation",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0007",
+    "url": "https://doi.org/10.1093/9780197793572.003.0007",
+    "scope": "core",
+    "protocol": "Printed pages 112–128; composed NAND networks, addition and addition-comparison"
+  },
+  {
+    "id": "B8",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 8: Learning to Take Turns",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0008",
+    "url": "https://doi.org/10.1093/9780197793572.003.0008",
+    "scope": "core",
+    "protocol": "Printed pages 129–147; questions, finite dialogue and costly discourse"
+  },
+  {
+    "id": "B9",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 9: The Evolution of Networks",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0009",
+    "url": "https://doi.org/10.1093/9780197793572.003.0009",
+    "scope": "core",
+    "protocol": "Printed pages 148–168; visiting networks, stag hunt, FFSR, subscriptions and bargaining"
+  },
+  {
+    "id": "B10",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 10: The Self-Assembly of Inquiry",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0010",
+    "url": "https://doi.org/10.1093/9780197793572.003.0010",
+    "scope": "core",
+    "protocol": "Printed pages 169–185; empirical and social consultation networks"
+  },
+  {
+    "id": "B11",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 11: The Ways of Learning",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0011",
+    "url": "https://doi.org/10.1093/9780197793572.003.0011",
+    "scope": "core",
+    "protocol": "Printed pages 186–232; punishment, iterative phases, ARP, invention, bounded learning and WSLRwR"
+  },
+  {
+    "id": "B12",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 12: Learning How to Learn",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0012",
+    "url": "https://doi.org/10.1093/9780197793572.003.0012",
+    "scope": "core",
+    "protocol": "Printed pages 233–270; bandits, meta-learning, generalization, attention and ritualization of learning"
+  },
+  {
+    "id": "B13",
+    "authors": "Jeffrey A. Barrett",
+    "title": "Self-Assembling Games, Chapter 13: Self-Assembling Games and Explanation",
+    "year": 2025,
+    "doi": "10.1093/9780197793572.003.0013",
+    "url": "https://doi.org/10.1093/9780197793572.003.0013",
+    "scope": "core",
+    "protocol": "Printed pages 271–276; how-possible explanation and synthesis"
+  },
+  {
+    "id": "skyrms2009",
+    "authors": "Brian Skyrms",
+    "title": "Evolution of signalling systems with multiple senders and receivers",
+    "year": 2009,
+    "doi": "10.1098/rstb.2008.0258",
+    "url": "https://doi.org/10.1098/rstb.2008.0258",
+    "scope": "core",
+    "protocol": "Sections 2–5; multi-sender/receiver finite games and continuous-time replicator dynamics"
+  },
+  {
+    "id": "kirkpatrick_johnson_barton2002",
+    "authors": "Mark Kirkpatrick; Toby Johnson; Nicholas H. Barton",
+    "title": "General models of multilocus evolution",
+    "year": 2002,
+    "doi": "10.1093/genetics/161.4.1727",
+    "url": "https://doi.org/10.1093/genetics/161.4.1727",
+    "scope": "core",
+    "protocol": "General multilocus selection, recombination and mutation framework"
+  },
+  {
+    "id": "barton_otto2005",
+    "authors": "Nicholas H. Barton; Sarah P. Otto",
+    "title": "Evolution of Recombination Due to Random Drift",
+    "year": 2005,
+    "doi": "10.1534/genetics.104.032821",
+    "url": "https://doi.org/10.1534/genetics.104.032821",
+    "scope": "core",
+    "protocol": "Model description and Appendix A; haploid selection, meiosis and multinomial Wright–Fisher sampling"
+  },
+  {
     "id": "barrett_skyrms2017",
     "authors": "Jeffrey A. Barrett; Brian Skyrms",
     "title": "Self-Assembling Games",
@@ -186,7 +346,7 @@
     "year": 2009,
     "doi": "10.1016/j.cognition.2009.08.009",
     "url": "https://doi.org/10.1016/j.cognition.2009.08.009",
-    "scope": "roadmap",
+    "scope": "constructed_variant",
     "protocol": "Embodied communication game; acquired controller remains a further mechanism"
   }
 ]

@@ -58,4 +58,16 @@ def encounter(model_instance: ModelInstance) -> Outcome:
 
 
 def validate(profile):
-    pass
+    import math
+
+    p = profile.parameters
+    for name in ("simple_reward", "complex_reward", "term_cost"):
+        value = p[name]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"HIER {name} must be finite")
+        if value < 0:
+            raise ValueError(f"HIER {name} must be nonnegative")

@@ -76,7 +76,7 @@ def read_snapshot(path: str | Path) -> dict[str, Any]:
     path = Path(path)
     if path.is_dir():
         path = path / "checkpoint.json"
-    value = json.loads(path.read_text())
+    value = json.loads(path.read_text(encoding="utf-8"))
     if value.get("schema_version") != SCHEMA:
         raise ValueError("Unsupported checkpoint schema")
     if digest(value["profile"]) != value["configuration_hash"]:
@@ -431,7 +431,10 @@ def run_ensemble(
         "metric": "cumulative_accuracy",
     }
     manifest_path = root / "ensemble.json"
-    if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest:
+    if (
+        manifest_path.exists()
+        and json.loads(manifest_path.read_text(encoding="utf-8")) != manifest
+    ):
         raise ValueError("Existing ensemble has a different protocol")
     atomic_json(manifest_path, manifest)
     tasks = [

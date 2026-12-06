@@ -209,6 +209,6 @@ def is_adaptive_profile(profile: Any) -> bool:
         import json
 
         if Path(profile).is_file():
-            return "method" in json.loads(Path(profile).read_text())
+            return "method" in json.loads(Path(profile).read_text(encoding="utf-8"))
         return any(p["id"] == str(profile) for p in adaptive_profiles())
     return False

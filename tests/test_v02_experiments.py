@@ -279,3 +279,94 @@ def test_failed_construction_retains_seed_and_can_retry(tmp_path, monkeypatch):
     resume(study.path)
     assert study.status()["status"] == "complete"
     assert checkpoint(study)["seed"] == 17
+
+
+def test_cli_discovery_summary_filtering_sources_and_schema(capsys):
+    assert main(["sources"]) == 0
+    bib = json.loads(capsys.readouterr().out)
+    assert isinstance(bib, list) and any(entry["id"] == "B2" for entry in bib)
+
+    assert main(["catalogue", "--summary"]) == 0
+    compact_text = capsys.readouterr().out
+    compact = json.loads(compact_text)
+    assert set(compact) == {"games", "presets", "molecular_coverage"}
+    assert len(compact_text) < 40_000
+    assert len(compact["games"]) == 51
+    assert len({row["id"] for row in compact["games"]}) == 51
+    assert all(
+        set(row) <= {"id", "name", "family", "implemented", "support", "finite_adapter"}
+        for row in compact["games"]
+    )
+    by_id = {row["id"]: row for row in compact["games"]}
+    assert by_id["SIG"]["finite_adapter"] is True
+    assert by_id["LC-LOG"]["family"] == "extensions"
+    assert by_id["GEN-APPROX"]["family"] == "extensions"
+    all_situated = {
+        row["id"]: row for row in compact["presets"] if row.get("runtime") == "situated"
+    }
+    assert set(all_situated) == {"ecg.demo", "ecg.scripted"}
+    assert all(row["model"] == "ECG" for row in all_situated.values())
+
+    assert main(["catalogue", "--summary", "--family", "extensions"]) == 0
+    ext = json.loads(capsys.readouterr().out)
+    assert {row["id"] for row in ext["games"]} == {"LC-LOG", "GEN-APPROX"}
+    assert ext["presets"] and all(
+        row["model"] in {"LC-LOG", "GEN-APPROX"} for row in ext["presets"]
+    )
+
+    assert main(["catalogue", "--summary", "--family", "barrett"]) == 0
+    barrett = json.loads(capsys.readouterr().out)
+    assert len(barrett["games"]) == 39
+    assert not ({"LC-LOG", "GEN-APPROX"} & {row["id"] for row in barrett["games"]})
+
+    assert main(["catalogue", "--summary", "--family", "situated"]) == 0
+    situated = json.loads(capsys.readouterr().out)
+    assert {row["id"] for row in situated["presets"]} == {"ecg.demo", "ecg.scripted"}
+    assert all(row["model"] == "ECG" for row in situated["presets"])
+
+    assert main(["catalogue", "--summary", "--kind", "presets", "--family", "skyrms"]) == 0
+    skyrms_presets = json.loads(capsys.readouterr().out)
+    assert skyrms_presets and all(row["model"].startswith("SK-") for row in skyrms_presets)
+
+    for target in ("all", "model", "experiment", "phase"):
+        assert main(["schema", target]) == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert isinstance(payload, dict) and payload
+        if target == "model":
+            assert "source_fields" in payload
+        elif target == "phase":
+            assert "condition_fields" in payload
+            assert "compose_binding_fields" in payload
+
+
+def test_cli_describe_game_version_and_v02_help_routing(capsys):
+    assert main(["describe", "HIER"]) == 0
+    hier = json.loads(capsys.readouterr().out)
+    assert hier["id"] == "HIER"
+    assert "modules" in hier
+
+    with pytest.raises(SystemExit) as version_exc:
+        main(["--version"])
+    assert version_exc.value.code == 0
+    assert "0.2.0" in capsys.readouterr().out
+
+    with pytest.raises(SystemExit) as resume_help:
+        main(["resume", "--help"])
+    assert resume_help.value.code == 0
+    resume_out = capsys.readouterr().out
+    assert "--additional-budget" in resume_out
+    assert "--plays" not in resume_out
+
+    with pytest.raises(SystemExit) as eval_help:
+        main(["evaluate", "--help"])
+    assert eval_help.value.code == 0
+    eval_out = capsys.readouterr().out
+    assert "directory" in eval_out
+    assert "--protocol" not in eval_out
+
+
+def test_experiment_requires_subject_and_accepts_seed_sequences():
+    with pytest.raises(ValueError, match="requires a model/preset or phases"):
+        experiment()
+    study = experiment("sig.demo", seeds=(0, 1))
+    assert study.to_dict()["seeds"] == [0, 1]

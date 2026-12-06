@@ -1,6 +1,13 @@
 """Self-assembling games with inspectable learning and evolutionary dynamics."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
 __version__ = "0.2.0"
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 from .artifacts import export_template, replay_trace
 from .component_artifacts import export_component
@@ -61,7 +68,8 @@ from .system import System
 _resume_kernel = resume
 
 
-def resume(path, **parameters):
+def resume(path: str | Path, **parameters: Any) -> Any:
+    """Resume an archived schema 2/3 Run directory or a v0.1 checkpoint."""
     from pathlib import Path
 
     target = Path(path)
@@ -69,7 +77,9 @@ def resume(path, **parameters):
         import json
 
         if (
-            json.loads((target / "manifest.json").read_text()).get("schema_version")
+            json.loads((target / "manifest.json").read_text(encoding="utf-8")).get(
+                "schema_version"
+            )
             in {2, 3}
         ):
             return _resume_study(target, **parameters)
@@ -79,8 +89,8 @@ def resume(path, **parameters):
 _kernel_evaluate = evaluate
 
 
-def evaluate(subject, *args, **parameters):
-    """Evaluate a bound system on detached state, or a numerical kernel."""
+def evaluate(subject: Any, *args: Any, **parameters: Any) -> dict[str, Any]:
+    """Evaluate a bound System on detached state, or a numerical kernel."""
     if isinstance(subject, System):
         return subject.evaluate(*args, **parameters)
     return _kernel_evaluate(subject, *args, **parameters)

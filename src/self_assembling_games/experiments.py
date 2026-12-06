@@ -14,9 +14,13 @@ import platform
 import re
 import statistics
 import sys
+from typing import TYPE_CHECKING, Any
 import uuid
 
 from .config import dumps
+
+if TYPE_CHECKING:
+    from .domain import Experiment, Model
 
 
 def _read(path):
@@ -162,50 +166,61 @@ class Workspace:
 
     path: Path
 
-    def __init__(self, path):
+    def __init__(self, path: str | Path) -> None:
         object.__setattr__(self, "path", Path(path))
 
     @property
-    def runs(self):
+    def runs(self) -> Path:
+        """Return the root directory where study runs are archived."""
         return self.path
 
     @property
-    def models(self):
+    def models(self) -> Path:
+        """Return the directory for portable model TOML declarations."""
         return self.path / "models"
 
-    def init(self):
+    def init(self) -> Workspace:
+        """Create workspace directories if absent and return ``self``."""
         self.runs.mkdir(parents=True, exist_ok=True)
         self.models.mkdir(parents=True, exist_ok=True)
         return self
 
-    def run(self, experiment):
+    def run(
+        self, experiment: str | Path | Model | Experiment | dict[str, Any]
+    ) -> Run:
+        """Execute ``experiment`` inside this workspace and return its archived Run."""
         return run(experiment, workspace=self)
 
 
-def workspace(path="runs/default") -> Workspace:
+def workspace(path: str | Path = "runs/default") -> Workspace:
+    """Create and initialize a Workspace at ``path``."""
     return Workspace(path).init()
 
 
 @dataclass(frozen=True)
 class Run:
+    """Handle to an archived schema 2 or schema 3 study directory."""
+
     path: Path
 
-    def __init__(self, path):
+    def __init__(self, path: str | Path) -> None:
         object.__setattr__(self, "path", Path(path))
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path: str | Path) -> Run:
+        """Open an existing archived run directory and validate its manifest."""
         result = cls(path)
         result._manifest()
         return result
 
-    def _manifest(self):
+    def _manifest(self) -> dict[str, Any]:
         data = _read(self.path / "manifest.json")
         if data.get("schema_version") not in (2, 3) or data.get("kind") != "run":
             raise ValueError("Expected a schema 2 or 3 run directory")
         return data
 
-    def status(self):
+    def status(self) -> dict[str, Any]:
+        """Return the current run manifest, reflecting any interrupted trial journals."""
         if self._manifest()["schema_version"] == 3:
             from .phase_experiments import status
 
@@ -218,7 +233,7 @@ class Run:
                 manifest["status"] = "interrupted"
         return manifest
 
-    def evaluate(self, **parameters):
+    def evaluate(self, **parameters: Any) -> dict[str, Any]:
         """Evaluate checkpoint copies; persisted trajectory and RNG state stay intact."""
         if self._manifest()["schema_version"] == 3:
             from .phase_experiments import evaluate
@@ -247,7 +262,7 @@ class Run:
                 )
         return {"path": str(self.path), "trials": results}
 
-    def verify(self):
+    def verify(self) -> dict[str, Any]:
         """Check archived file identities and the manifest/checkpoint clock agreement."""
         if self._manifest()["schema_version"] == 3:
             from .phase_experiments import verify
@@ -302,7 +317,8 @@ class Run:
                 errors.append(f"Invalid checkpoint {trial['path']}: {error}")
         return {"path": str(self.path), "valid": not errors, "errors": errors}
 
-    def resume(self, additional_budget=None):
+    def resume(self, additional_budget: int | float | None = None) -> Run:
+        """Continue archived trials in this run, optionally adding ``additional_budget``."""
         return resume(self.path, additional_budget=additional_budget)
 
 
@@ -616,7 +632,13 @@ def _complete(study):
     return study
 
 
-def run(experiment, directory="runs", *, workspace=None, original=None) -> Run:
+def run(
+    experiment: str | Path | Model | Experiment | dict[str, Any],
+    directory: str | Path = "runs",
+    *,
+    workspace: str | Path | Workspace | None = None,
+    original: str | None = None,
+) -> Run:
     """Execute all conditions/seeds under one new timestamped study directory."""
     from .config import load
     from .domain import Experiment, experiment as make_experiment
@@ -687,7 +709,9 @@ def run(experiment, directory="runs", *, workspace=None, original=None) -> Run:
     return _complete(Run(root))
 
 
-def resume(path, additional_budget=None) -> Run:
+def resume(
+    path: str | Path, additional_budget: int | float | None = None
+) -> Run:
     """Continue archived trials, optionally adding an amount to every trial budget."""
     study = Run.load(path)
     if study._manifest()["schema_version"] == 3:
