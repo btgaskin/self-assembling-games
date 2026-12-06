@@ -6,6 +6,8 @@ __pycache__/
 runs/**
 !runs/**/
 !runs/**/experiment.toml
+# Full campaign inputs and outputs are retained in hashed study archives.
+runs/core-exploration/**
 # Workspace-local staged writes are replaced atomically by the runner.
 *.json.tmp
 private-sources/
@@ -20,3 +22,6 @@ htmlcov/
 # Local agent guidance and development records
 .internal/
 AGENTS.md
+
+# Research campaigns live in the separate papers/game-theory workspace.
+/studies/

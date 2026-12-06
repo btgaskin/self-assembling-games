@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import itertools
 import math
 from collections import deque
@@ -76,7 +77,7 @@ class Metrics:
         metrics = cls(state["window"])
         for name, value in state.items():
             if name != "recent":
-                setattr(metrics, name, value)
+                setattr(metrics, name, copy.deepcopy(value))
         metrics.recent = deque(state["recent"], maxlen=state["window"])
         return metrics
 

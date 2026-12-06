@@ -55,8 +55,10 @@ def _cached_provenance() -> dict[str, Any]:
         for p in sorted(package.rglob("*"))
         if p.suffix in {".py", ".json"}
     ]
+    from . import __version__
+
     return {
-        "package_version": "0.2.0",
+        "package_version": __version__,
         "python": platform.python_version(),
         "numpy": np.__version__,
         "rng": "PCG64",

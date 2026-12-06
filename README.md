@@ -65,7 +65,11 @@ benchmark reproductions require their own budgets and measurement plans.
 
 Conflict comparisons add distinct participant utilities and local feedback, a published three-state signalling game, costly-signalling equilibria, and a constructed SCOD utility-mixture grid. The encounter catalogue now has **41 entries and 58 profiles** across its source families. `sg sources` lists bibliographic identities and protocol scopes.
 
-The [extension design and study rationale](docs/assembly-extension.md) connects these cases to the assembly programme. Complete TOML comparisons live under `runs/assembly-*`; [retained smoke results](studies/assembly-smoke.md) report their first bounded execution.
+The [extension design and study rationale](docs/assembly-extension.md) connects these cases to the assembly programme. Reusable TOML experiment declarations live under `runs/assembly-*`.
+
+Research campaigns, study-specific tests and retained results are collected in the
+separate `papers/game-theory` research workspace, with source provenance and
+verified preservation manifests.
 
 ## Chemical realisations
 

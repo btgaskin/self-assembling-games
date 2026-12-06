@@ -17,3 +17,17 @@ def test_implemented_source_families_carry_references():
     ]:
         source = model(preset).to_dict()['source']
         assert identifier in {entry['id'] for entry in source['references']}
+
+
+def test_chapter_manifest_matches_package_data():
+    import json
+    from importlib.resources import files
+    from pathlib import Path
+
+    repo_chapters = json.loads(
+        (Path(__file__).resolve().parents[1] / 'sources/chapters.json').read_text(encoding='utf-8')
+    )
+    package_chapters = json.loads(
+        files('self_assembling_games').joinpath('data/chapters.json').read_text(encoding='utf-8')
+    )
+    assert repo_chapters == package_chapters

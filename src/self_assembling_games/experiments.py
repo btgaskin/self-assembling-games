@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import multiprocessing
 from pathlib import Path
 import platform
 import re
@@ -388,16 +389,25 @@ def _execute_trial_inner(root, trial, condition, analysis):
     if remaining < -1e-10:
         raise ValueError("Checkpoint is beyond the archived trial budget")
     while remaining > 1e-10:
-        amount = remaining if interval is None else min(
-            remaining,
-            (math.floor(system.position / interval + 1e-10) + 1) * interval - system.position,
-        )
+        if interval is None:
+            amount = remaining
+        else:
+            next_boundary = (
+                (system.position // interval + 1) * interval - system.position
+                if system.clock != "time"
+                else (math.floor(system.position / interval + 1e-10) + 1) * interval - system.position
+            )
+            amount = min(remaining, next_boundary)
         if system.clock != "time":
             amount = int(amount)
         before = system.position
         system.advance(amount)
-        on_interval = interval is not None and math.isclose(
-            system.position / interval, round(system.position / interval), abs_tol=1e-8
+        on_interval = interval is not None and (
+            system.position % interval == 0
+            if system.clock != "time"
+            else math.isclose(
+                system.position / interval, round(system.position / interval), abs_tol=1e-8
+            )
         )
         kind = "interval" if on_interval else "endpoint"
         previous = _retain_trial(directory, system, previous, pending=kind)
@@ -551,7 +561,9 @@ def _complete(study):
                     ),
                 )
         elif todo:
-            with ProcessPoolExecutor(max_workers=workers) as executor:
+            with ProcessPoolExecutor(
+                max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+            ) as executor:
                 futures = {
                     executor.submit(
                         _execute_trial,

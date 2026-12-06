@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import multiprocessing
 from pathlib import Path
 import platform
 import sys
@@ -292,7 +293,12 @@ def _execute_phase(root, trial, index, phase, budget, endpoints):
             break
         amount = budget - progress
         if interval is not None:
-            amount = min(amount, (math.floor(progress / interval + 1e-10) + 1) * interval - progress)
+            next_boundary = (
+                (progress // interval + 1) * interval - progress
+                if system.clock != "time"
+                else (math.floor(progress / interval + 1e-10) + 1) * interval - progress
+            )
+            amount = min(amount, next_boundary)
         if system.clock != "time":
             amount = int(amount)
         before = system.position
@@ -548,7 +554,10 @@ def _complete(root):
         if config["workers"] == 1:
             results = [_execute_trial(task) for task in tasks]
         else:
-            with ProcessPoolExecutor(max_workers=config["workers"]) as pool:
+            with ProcessPoolExecutor(
+                max_workers=config["workers"],
+                mp_context=multiprocessing.get_context("spawn"),
+            ) as pool:
                 results = list(pool.map(_execute_trial, tasks))
     except BaseException:
         manifest.update(status="interrupted", updated_at=_stamp())

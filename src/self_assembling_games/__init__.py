@@ -1,5 +1,7 @@
 """Self-assembling games with inspectable learning and evolutionary dynamics."""
 
+__version__ = "0.2.0"
+
 from .artifacts import export_template, replay_trace
 from .component_artifacts import export_component
 from .core import Address, Decision, Feedback, Outcome, Runtime, Table
@@ -52,8 +54,52 @@ from .simulation import (
 from .config import load, save
 from .experiments import Run, run, resume as _resume_study
 
-__version__ = "0.2.0"
+# The v0.2 public workflow. Numerical kernel imports above remain available.
+from .domain import Model, Experiment, model, experiment, resolve
+from .system import System
+
+_resume_kernel = resume
+
+
+def resume(path, **parameters):
+    from pathlib import Path
+
+    target = Path(path)
+    if (target / "manifest.json").is_file():
+        import json
+
+        if (
+            json.loads((target / "manifest.json").read_text()).get("schema_version")
+            in {2, 3}
+        ):
+            return _resume_study(target, **parameters)
+    return _resume_kernel(path, **parameters)
+
+
+_kernel_evaluate = evaluate
+
+
+def evaluate(subject, *args, **parameters):
+    """Evaluate a bound system on detached state, or a numerical kernel."""
+    if isinstance(subject, System):
+        return subject.evaluate(*args, **parameters)
+    return _kernel_evaluate(subject, *args, **parameters)
+
+
 __all__ = [
+    "Model",
+    "Experiment",
+    "Run",
+    "System",
+    "model",
+    "experiment",
+    "load",
+    "save",
+    "resolve",
+    "run",
+    "evaluate",
+    "resume",
+    "export_component",
     "Locus",
     "GenomeSpec",
     "ExpressionMap",
@@ -104,7 +150,6 @@ __all__ = [
     "build",
     "catalogue",
     "conventional_kinds",
-    "evaluate",
     "export_template",
     "held_out_ordering",
     "load_profile",
@@ -113,56 +158,5 @@ __all__ = [
     "read_snapshot",
     "replay_trace",
     "reproduction_protocols",
-    "resume",
     "run_ensemble",
-]
-
-# The v0.2 public workflow. Numerical kernel imports above remain available.
-from .domain import Model, Experiment, model, experiment, resolve
-from .system import System
-
-__all__ += ["Model", "Experiment", "System", "model", "experiment", "resolve"]
-
-_resume_kernel = resume
-
-
-def resume(path, **parameters):
-    from pathlib import Path
-
-    target = Path(path)
-    if (target / "manifest.json").is_file():
-        import json
-
-        if (
-            json.loads((target / "manifest.json").read_text()).get("schema_version")
-            in {2, 3}
-        ):
-            return _resume_study(target, **parameters)
-    return _resume_kernel(path, **parameters)
-
-
-_kernel_evaluate = evaluate
-
-
-def evaluate(subject, *args, **parameters):
-    """Evaluate a bound system on detached state, or a numerical kernel."""
-    if isinstance(subject, System):
-        return subject.evaluate(*args, **parameters)
-    return _kernel_evaluate(subject, *args, **parameters)
-
-
-__all__ = [
-    "Model",
-    "Experiment",
-    "Run",
-    "System",
-    "model",
-    "experiment",
-    "load",
-    "save",
-    "resolve",
-    "run",
-    "evaluate",
-    "resume",
-    "export_component",
 ]
