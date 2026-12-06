@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -54,6 +55,60 @@ def test_native_and_profile_execute_the_same_model(profile):
         assert left.model_instance.inspect() == right.model_instance.inspect()
 
 
+_BASELINE_STRIP_KEYS = (
+    "metadata",
+    "model_specification",
+    "model_specification_hash",
+    "model_protocol",
+    "construction_state",
+)
+_EVOLUTION_NUMERICAL_KEYS = (
+    "initial_frequencies",
+    "frequencies",
+    "integrals",
+    "measurements",
+)
+
+
+def _evolution_structural_snapshot(snapshot):
+    clean = copy.deepcopy(snapshot)
+    for key in _EVOLUTION_NUMERICAL_KEYS:
+        clean.pop(key, None)
+    clean["history"] = [
+        {k: v for k, v in entry.items() if k != "field_evaluations"}
+        for entry in clean.get("history", [])
+    ]
+    return clean
+
+
+def _assert_close_tree(actual, expected, *, rtol, atol, path="root"):
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict), f"{path}: expected dict, got {type(actual)}"
+        assert set(actual) == set(expected), f"{path}: key mismatch"
+        for key in sorted(expected):
+            _assert_close_tree(
+                actual[key], expected[key], rtol=rtol, atol=atol, path=f"{path}.{key}"
+            )
+    elif isinstance(expected, list):
+        assert isinstance(actual, list), f"{path}: expected list, got {type(actual)}"
+        assert len(actual) == len(expected), f"{path}: length mismatch"
+        for idx, (a, e) in enumerate(zip(actual, expected)):
+            _assert_close_tree(a, e, rtol=rtol, atol=atol, path=f"{path}[{idx}]")
+    elif isinstance(expected, bool) or expected is None or isinstance(expected, str):
+        assert type(actual) is type(expected) and actual == expected, (
+            f"{path}: {actual!r} != {expected!r}"
+        )
+    elif isinstance(expected, (int, float)):
+        assert isinstance(actual, (int, float)) and not isinstance(actual, bool), (
+            f"{path}: expected numeric, got {type(actual)}"
+        )
+        assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
+            f"{path}: {actual!r} not close to {expected!r} (rtol={rtol}, atol={atol})"
+        )
+    else:
+        assert actual == expected, f"{path}: {actual!r} != {expected!r}"
+
+
 @pytest.mark.parametrize(
     "profile",
     [
@@ -61,14 +116,18 @@ def test_native_and_profile_execute_the_same_model(profile):
         for p in PROFILES
         if p["id"]
         in json.loads(
-            (Path(__file__).parent / "data/domain_refactor_baseline.json").read_text()
+            (Path(__file__).parent / "data/domain_refactor_baseline.json").read_text(
+                encoding="utf-8"
+            )
         )["cases"]
     ],
     ids=lambda p: p["id"],
 )
 def test_pre_refactor_state_rng_events_and_trajectory(profile):
     fixture = json.loads(
-        (Path(__file__).parent / "data/domain_refactor_baseline.json").read_text()
+        (Path(__file__).parent / "data/domain_refactor_baseline.json").read_text(
+            encoding="utf-8"
+        )
     )
     simulation = sg.build(profile, fixture["seed"])
     snapshots, events = [simulation.snapshot()], []
@@ -83,18 +142,38 @@ def test_pre_refactor_state_rng_events_and_trajectory(profile):
         simulation.run(plays=fixture["finite_plays"])
     snapshots.append(simulation.snapshot())
     for snapshot in snapshots:
-        for key in (
-            "metadata",
-            "model_specification",
-            "model_specification_hash",
-            "model_protocol",
-            "construction_state",
-        ):
+        for key in _BASELINE_STRIP_KEYS:
             snapshot.pop(key, None)
-    assert (
-        digest({"snapshots": snapshots, "events": events})
-        == fixture["cases"][profile["id"]]
-    )
+    if isinstance(simulation, sg.EvolutionSimulation):
+        # Continuous ODE trajectories (DOP853 + Dirichlet libm/BLAS arithmetic)
+        # can differ by 1-2 ULPs across OS/CPU/BLAS implementations, so compare
+        # deterministic structural state by exact digest and numerical trajectory
+        # values within declared solver tolerances.
+        evo_fixture = json.loads(
+            (
+                Path(__file__).parent / "data/evolution_refactor_baseline.json"
+            ).read_text(encoding="utf-8")
+        )
+        expected = evo_fixture["cases"][profile["id"]]
+        assert (
+            digest([_evolution_structural_snapshot(s) for s in snapshots])
+            == expected["structural_digest"]
+        )
+        assert snapshots[-1]["history"][-1]["field_evaluations"] > 0
+        final = snapshots[-1]
+        for key in _EVOLUTION_NUMERICAL_KEYS:
+            _assert_close_tree(
+                final[key],
+                expected[key],
+                rtol=evo_fixture["rtol"],
+                atol=evo_fixture["atol"],
+                path=f"{profile['id']}.{key}",
+            )
+    else:
+        assert (
+            digest({"snapshots": snapshots, "events": events})
+            == fixture["cases"][profile["id"]]
+        )
 
 
 def test_equal_conditional_dispositions_different_adaptation():

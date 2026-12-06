@@ -63,6 +63,6 @@ ruff check .
 pytest -q
 ```
 
-- `tests/data/domain_refactor_baseline.json` pins SHA-256 digests of initial/final state, RNG, metrics, and events for 85 pre-refactor profiles. Do not alter existing preset defaults or execution orders unintentionally.
+- `tests/data/domain_refactor_baseline.json` pins SHA-256 digests of initial/final state, RNG, metrics, and events for 63 discrete pre-refactor profiles, and `tests/data/evolution_refactor_baseline.json` pins exact structural digests and tolerance-bounded numerical trajectories for the 22 continuous ODE (`EvolutionSimulation`) profiles. Do not alter existing preset defaults or execution orders unintentionally.
 - `tests/test_toylife_coverage.py` enforces 100% coverage of all registered game IDs in `src/self_assembling_games/toylife/coverage.py`.
 - `tests/test_source_register.py` enforces synchronization between `sources/chapters.json` and `src/self_assembling_games/data/chapters.json`, and checks that every registered preset resolves bibliographic references via `data/sources.json`.
