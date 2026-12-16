@@ -7,7 +7,7 @@ Demonstrates:
   2. Holding the initial 50/50 encounter policy fixed while varying initial
      propensity mass (`initial_weight` = 1 vs. 100) directly on `sig.demo`,
      showing why present choice probabilities alone do not determine adaptive
-     trajectories (`policy != disposition`).
+     trajectories (`present policy != adaptive disposition`).
 
 Run with:
     .venv/bin/python examples/v02_signaling_dispositions.py
@@ -49,7 +49,9 @@ def run_signaling_basics(seed: int = 7) -> None:
 
 
 def compare_initial_propensity_mass(seed: int = 7) -> None:
-    print("\n=== 2. Policy vs. disposition: initial_weight 1 vs. 100 (sig.demo) ===")
+    print(
+        "\n=== 2. Present policy vs. adaptive disposition: initial_weight 1 vs. 100 (sig.demo) ==="
+    )
     low_model = model("sig.demo", realisation={"parameters": {"initial_weight": 1.0}})
     high_model = model("sig.demo", realisation={"parameters": {"initial_weight": 100.0}})
 

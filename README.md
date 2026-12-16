@@ -108,7 +108,7 @@ For runnable walkthroughs, see [examples/README.md](examples/README.md); for reu
 
 ## Design Invariants
 
-- **Policy ≠ disposition**: equal immediate choice probabilities can hide different urn masses, complete-plan correlations, persistent assignments, or inherited haplotype linkage; checkpoints preserve full realised state and RNG state.
+- **Present policy ≠ adaptive disposition**: equal conditional choice probabilities can hide different urn masses, complete-plan correlations, persistent assignments, or inherited haplotype linkage; checkpoints preserve full realised state and RNG state.
 - **Explicit source gates**: unresolved operational choices from the literature (`Q1–Q13` in [docs/sources.md](docs/sources.md), `SKQ1–SKQ6` in [docs/finite-dynamics.md](docs/finite-dynamics.md)) stay gated against `book_literal`, `source_resolved`, and `paper_game` declarations; demonstrations and deliberate variants declare their assumptions explicitly.
 - **Native clocks and detached evaluation**: encounters, continuous evolutionary time, and discrete generations are never equated, and cumulative training accuracy is always reported separately from detached exact or sampled policy evaluation.
 

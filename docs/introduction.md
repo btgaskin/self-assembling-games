@@ -21,7 +21,7 @@ The explanatory aim is deliberately modest and precise. Following Barrett, these
 
 ---
 
-## Thinking in terms of dispositions, not just policies
+## Adaptive dispositions, not just present policies
 
 One of the central lessons of studying self-assembling games computationally is that **an agent's current behavior does not tell you how it will adapt next**.
 
@@ -39,7 +39,7 @@ To keep these distinctions explicit without creating terminological tangles, eve
 |---|---|---|
 | **Interaction** | Observations, legal actions, turn order, world transitions, task success, and feedback targets | Separates what participants can actually see and do from what the researcher inspects |
 | **Organisation** | Organism ownership (`owners`), functional modules, encounter slots, and population matching | Distinguishes one animal hosting several modules from separate agents sampled from populations |
-| **Realisation** | What holds the live state that produces behavior (urns, complete plans, haplotypes, local memory) | Keeps observable policy distinct from adaptive state (mass, correlations, linkage, controller history) |
+| **Realisation** | What holds the live state that produces behavior (urns, complete plans, haplotypes, local memory) | Keeps present policy (conditional disposition) distinct from adaptive disposition (mass, correlations, linkage, controller history) |
 | **Adaptation** | How experience or reproduction alters realised state | Keeps reinforcement credit, participant utility, scalar task success, and reproductive fitness distinct |
 
 ---
