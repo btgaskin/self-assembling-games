@@ -1,4 +1,17 @@
-"""Self-assembling games with inspectable learning and evolutionary dynamics."""
+"""Self-assembling games with inspectable learning and evolutionary dynamics.
+
+Primary v0.2 public API
+-----------------------
+Declarative models, bound systems, and archived multi-seed / multi-phase runs:
+    Model, Experiment, Run, System, model, experiment, load, save,
+    resolve, run, evaluate, resume, export_component
+
+Lower-level kernel & compatibility APIs
+---------------------------------------
+Direct encounter kernels, finite/evolutionary adapters, multilocus genetics,
+and v0.1 profile/checkpoint helpers remain exported below for compatibility
+and fine-grained mechanism studies.
+"""
 
 from __future__ import annotations
 
@@ -9,33 +22,25 @@ __version__ = "0.2.0"
 if TYPE_CHECKING:
     from pathlib import Path
 
-from .artifacts import export_template, replay_trace
+# --- Primary v0.2 public workflow -------------------------------------------
 from .component_artifacts import export_component
+from .config import load, save
+from .domain import Experiment, Model, experiment, model, resolve
+from .experiments import Run, resume as _resume_study, run
+from .system import System
+
+# --- Lower-level encounter, finite, evolutionary, and multilocus kernels ----
+from .adaptive import AdaptiveMethod, adaptive_method, adaptive_methods
+from .adaptive_experiments import adaptive_ensemble
+from .adaptive_runtime import build_adaptive, restore_adaptive
+from .artifacts import export_template, replay_trace
 from .core import Address, Decision, Feedback, Outcome, Runtime, Table
 from .definitions import GameDefinition, game_definition
-from .specification import (
-    ModelSpecification,
-    RealisationDefinition,
-    SourceDeclaration,
-    realisation_definition,
-)
-from .model import ModelInstance
-from .organisation import Organisation
-from .organisation import MultilocusPopulationSpec
-from .genetics import Locus, GenomeSpec, ExpressionMap, TransmissionSpec
-from .multilocus import MultilocusRealisation, MultilocusSimulation
-from .realisations import FiniteReinforcementRealisation, PopulationRealisation
-from .metrics import (
-    conventional_kinds,
-    evaluate,
-    held_out_ordering,
-    nand_transfer_closure,
-)
-from .registry import Profile, catalogue, load_profile, profiles, reproduction_protocols
-from .adaptive import AdaptiveMethod, adaptive_method, adaptive_methods
-from .adaptive_runtime import build_adaptive, restore_adaptive
+from .evolution import EvolutionSimulation, PopulationSpec
 from .finite import FiniteDecision, FiniteGame, ParticipantOutcome
 from .finite_adapters import barrett_game
+from .finite_artifacts import import_frozen_decisions
+from .finite_learning import ReinforcementSimulation
 from .finite_profiles import (
     AdaptiveProfile,
     adaptive_profiles,
@@ -44,28 +49,33 @@ from .finite_profiles import (
     load_adaptive_profile,
     register_finite_game,
 )
-from .evolution import EvolutionSimulation, PopulationSpec
-from .finite_learning import ReinforcementSimulation
-from .finite_artifacts import import_frozen_decisions
-from .adaptive_experiments import adaptive_ensemble
-from .skyrms import skyrms_game
+from .genetics import ExpressionMap, GenomeSpec, Locus, TransmissionSpec
+from .metrics import (
+    conventional_kinds,
+    evaluate as _kernel_evaluate,
+    held_out_ordering,
+    nand_transfer_closure,
+)
+from .model import ModelInstance
+from .multilocus import MultilocusRealisation, MultilocusSimulation
+from .organisation import MultilocusPopulationSpec, Organisation
+from .realisations import FiniteReinforcementRealisation, PopulationRealisation
+from .registry import Profile, catalogue, load_profile, profiles, reproduction_protocols
 from .simulation import (
     Simulation,
     benchmark,
     build,
     read_snapshot,
-    resume,
+    resume as _resume_kernel,
     run_ensemble,
 )
-
-from .config import load, save
-from .experiments import Run, run, resume as _resume_study
-
-# The v0.2 public workflow. Numerical kernel imports above remain available.
-from .domain import Model, Experiment, model, experiment, resolve
-from .system import System
-
-_resume_kernel = resume
+from .skyrms import skyrms_game
+from .specification import (
+    ModelSpecification,
+    RealisationDefinition,
+    SourceDeclaration,
+    realisation_definition,
+)
 
 
 def resume(path: str | Path, **parameters: Any) -> Any:
@@ -86,9 +96,6 @@ def resume(path: str | Path, **parameters: Any) -> Any:
     return _resume_kernel(path, **parameters)
 
 
-_kernel_evaluate = evaluate
-
-
 def evaluate(subject: Any, *args: Any, **parameters: Any) -> dict[str, Any]:
     """Evaluate a bound System on detached state, or a numerical kernel."""
     if isinstance(subject, System):
@@ -97,6 +104,7 @@ def evaluate(subject: Any, *args: Any, **parameters: Any) -> dict[str, Any]:
 
 
 __all__ = [
+    # Primary v0.2 public workflow
     "Model",
     "Experiment",
     "Run",
@@ -110,6 +118,7 @@ __all__ = [
     "evaluate",
     "resume",
     "export_component",
+    # Multilocus genetics
     "Locus",
     "GenomeSpec",
     "ExpressionMap",
@@ -117,6 +126,7 @@ __all__ = [
     "MultilocusPopulationSpec",
     "MultilocusRealisation",
     "MultilocusSimulation",
+    # Kernel specifications and organisation
     "GameDefinition",
     "game_definition",
     "ModelSpecification",
@@ -125,6 +135,7 @@ __all__ = [
     "realisation_definition",
     "ModelInstance",
     "Organisation",
+    # Finite and evolutionary dynamics
     "FiniteReinforcementRealisation",
     "PopulationRealisation",
     "AdaptiveMethod",
@@ -148,6 +159,7 @@ __all__ = [
     "skyrms_game",
     "adaptive_ensemble",
     "import_frozen_decisions",
+    # Lower-level encounter runtime and v0.1 compatibility helpers
     "Address",
     "Decision",
     "Feedback",

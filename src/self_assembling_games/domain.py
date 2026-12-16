@@ -24,6 +24,91 @@ def _encode(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+def _format_organisation(organisation: dict[str, Any]) -> str:
+    if not organisation:
+        return "none (actor-local)"
+    if "owners" in organisation and isinstance(organisation["owners"], dict):
+        pairs = ", ".join(
+            f"{k}->{v}" for k, v in sorted(organisation["owners"].items())
+        )
+        return f"owners({pairs})"
+    if "owner" in organisation:
+        parts = [f"owner={organisation['owner']}"]
+        if "selection_unit" in organisation:
+            parts.append(f"selection_unit={organisation['selection_unit']}")
+        return ", ".join(parts)
+    if "populations" in organisation:
+        pops = organisation["populations"]
+        if isinstance(pops, dict):
+            return f"populations({', '.join(sorted(pops))})"
+        if isinstance(pops, list):
+            return f"populations({len(pops)})"
+    parts = []
+    for key in sorted(organisation):
+        val = organisation[key]
+        if isinstance(val, (str, int, float, bool)) or val is None:
+            parts.append(f"{key}={val}")
+        elif isinstance(val, (list, dict)):
+            parts.append(f"{key}[{len(val)}]")
+    return ", ".join(parts) or "declared"
+
+
+def format_model_summary(data: dict[str, Any]) -> str:
+    """Format a resolved Model dictionary as a concise, human-readable summary."""
+    interaction = data.get("interaction", {})
+    realisation = data.get("realisation", {})
+    adaptation = data.get("adaptation", {})
+    execution = data.get("execution", {})
+    source = data.get("source", {})
+    capabilities = data.get("capabilities", [])
+
+    game = interaction.get("game")
+    int_provider = interaction.get("provider", "?")
+    interaction_label = f"{game} ({int_provider})" if game else str(int_provider)
+
+    real_label = str(realisation.get("provider", "?"))
+    real_params = realisation.get("parameters", {})
+    real_notes = []
+    if "initial_weight" in real_params:
+        real_notes.append(f"initial_weight={real_params['initial_weight']:g}")
+    if real_params.get("fixed_decisions"):
+        real_notes.append(f"fixed={len(real_params['fixed_decisions'])}")
+    if real_notes:
+        real_label = f"{real_label} ({', '.join(real_notes)})"
+
+    adapt_label = str(adaptation.get("provider", "?"))
+    adapt_params = adaptation.get("parameters", {})
+    adapt_notes = []
+    if "rule" in adapt_params:
+        adapt_notes.append(f"rule={adapt_params['rule']}")
+    if adapt_params.get("mutation_rate"):
+        adapt_notes.append(f"mutation_rate={adapt_params['mutation_rate']:g}")
+    if adapt_notes:
+        adapt_label = f"{adapt_label} ({', '.join(adapt_notes)})"
+
+    source_kind = source.get("kind", "unspecified")
+    source_meta = []
+    if source.get("identifiers"):
+        source_meta.append("identifiers: " + ", ".join(source["identifiers"]))
+    if source.get("questions"):
+        source_meta.append("questions: " + ", ".join(source["questions"]))
+    source_label = (
+        f"{source_kind} ({'; '.join(source_meta)})" if source_meta else str(source_kind)
+    )
+
+    lines = [
+        f"Model: {data.get('id', '?')} (runtime: {data.get('runtime', '?')})",
+        f"  Interaction:  {interaction_label}",
+        f"  Realisation:  {real_label}",
+        f"  Adaptation:   {adapt_label}",
+        f"  Organisation: {_format_organisation(data.get('organisation', {}))}",
+        f"  Execution:    clock={execution.get('clock', '?')}, default_budget={execution.get('budget', '?')}",
+        f"  Source:       {source_label}",
+        f"  Capabilities: {', '.join(sorted(capabilities)) if capabilities else 'none'}",
+    ]
+    return "\n".join(lines)
+
+
 @dataclass(frozen=True, init=False)
 class Model:
     """A resolved declaration; mutable runtime state belongs to its System."""
@@ -109,6 +194,20 @@ class Model:
         """Return a detached dictionary view of this Model's resolved declaration."""
         return self.to_dict()
 
+    def summary(self) -> str:
+        """Return a read-only, human-readable summary of this resolved Model."""
+        return format_model_summary(self.to_dict())
+
+    def __repr__(self) -> str:
+        data = self.to_dict()
+        game = data["interaction"].get("game", data["interaction"].get("provider"))
+        return (
+            f"Model(id={data['id']!r}, game={game!r}, "
+            f"realisation={data['realisation'].get('provider')!r}, "
+            f"adaptation={data['adaptation'].get('provider')!r}, "
+            f"clock={data['execution']['clock']!r})"
+        )
+
 
 @dataclass(frozen=True, init=False)
 class Experiment:
@@ -179,6 +278,14 @@ class Experiment:
     def to_dict(self) -> dict[str, Any]:
         """Return a detached, JSON-serializable dictionary of this Experiment."""
         return json.loads(self._json)
+
+    def __repr__(self) -> str:
+        data = self.to_dict()
+        return (
+            f"Experiment(schema={data['schema_version']}, "
+            f"conditions={len(data['conditions'])}, "
+            f"seeds={len(data['seeds'])}, workers={data['workers']})"
+        )
 
 
 def _validate_phases(condition, analysis):

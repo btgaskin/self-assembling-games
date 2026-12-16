@@ -28,13 +28,24 @@ _V02_COMMANDS = frozenset(
 
 def _legacy(argv: list[str]) -> bool:
     """Keep existing numerical-kernel command forms readable during migration."""
-    command = argv[0] if argv else ""
-    if command in _V02_COMMANDS and any(flag in argv[1:] for flag in ("-h", "--help")):
+    idx = 0
+    while idx < len(argv):
+        token = argv[idx]
+        if token == "--format":
+            idx += 2
+            continue
+        if token.startswith("--format="):
+            idx += 1
+            continue
+        break
+    command = argv[idx] if idx < len(argv) else ""
+    rest = argv[idx + 1 :]
+    if command in _V02_COMMANDS and any(flag in rest for flag in ("-h", "--help")):
         return False
     if command in {"list", "methods", "inspect", "ensemble", "benchmark", "replay"}:
         return True
     if command in {"run", "resume"} and any(
-        flag in argv
+        flag in rest
         for flag in (
             "--plays",
             "--time",
@@ -44,15 +55,31 @@ def _legacy(argv: list[str]) -> bool:
         )
     ):
         return True
-    if command == "run" and "--output" in argv:
+    if command == "run" and "--output" in rest:
         return True
-    if command == "describe" and "--resolved" in argv:
+    if command == "describe" and "--resolved" in rest:
         return True
-    if command in {"resume", "evaluate"} and len(argv) > 1:
-        path = Path(argv[1])
-        return not (path / "manifest.json").is_file() and not (
-            path.is_file() and path.suffix == ".toml"
-        )
+    if command in {"resume", "evaluate"}:
+        positional = None
+        j = 0
+        while j < len(rest):
+            token = rest[j]
+            if token in {"--format", "--additional-budget"}:
+                j += 2
+                continue
+            if token.startswith(("--format=", "--additional-budget=")):
+                j += 1
+                continue
+            if token.startswith("-"):
+                j += 1
+                continue
+            positional = token
+            break
+        if positional is not None:
+            path = Path(positional)
+            return not (path / "manifest.json").is_file() and not (
+                path.is_file() and path.suffix == ".toml"
+            )
     return False
 
 
@@ -326,6 +353,220 @@ def _catalogue_payload(summary: bool, kind: str, family: str):
     }
 
 
+def _format_games_text(rows: list[dict]) -> list[str]:
+    lines = [f"Games ({len(rows)}):"]
+    for row in rows:
+        game_id = str(row.get("id", "?"))
+        family = str(row.get("family", "barrett"))
+        status = "implemented" if row.get("implemented", True) else "proposal"
+        name = str(row.get("name", ""))
+        lines.append(f"  {game_id:<16} {family:<12} {status:<12} {name}")
+    return lines
+
+
+def _format_presets_text(rows: list[dict]) -> list[str]:
+    lines = [f"Presets ({len(rows)}):"]
+    for row in rows:
+        preset_id = str(row.get("id", "?"))
+        model_id = str(row.get("model", "-"))
+        runtime = str(row.get("runtime", "builtin"))
+        if runtime == "self_assembling_games.toylife":
+            runtime = "toylife"
+        extra = [
+            str(row[key])
+            for key in ("method", "kind")
+            if key in row and row[key] is not None
+        ]
+        suffix = f" ({', '.join(extra)})" if extra else ""
+        lines.append(f"  {preset_id:<44} {model_id:<14} {runtime:<9}{suffix}")
+    return lines
+
+
+def _format_coverage_text(rows: list[dict]) -> list[str]:
+    lines = [f"Molecular coverage ({len(rows)}):"]
+    for row in rows:
+        game_id = str(row.get("id", "?"))
+        support = str(row.get("support", "?"))
+        tasks = ", ".join(row.get("tasks", [])) or "-"
+        lines.append(f"  {game_id:<16} {support:<18} {tasks}")
+    return lines
+
+
+def _format_experiment_text(data: dict) -> str:
+    schema = data.get("schema_version", 2)
+    conditions = data.get("conditions", [])
+    seeds = data.get("seeds", [])
+    lines = [
+        (
+            f"Experiment (schema {schema}): {len(conditions)} condition(s), "
+            f"{len(seeds)} seed(s), workers={data.get('workers', 1)}"
+        ),
+        f"  Seeds: {', '.join(str(s) for s in seeds)}",
+        "  Conditions:",
+    ]
+    for cond in conditions:
+        if "phases" in cond:
+            phase_parts = [
+                f"{p['id']}={p['model']['id']}:{p['budget']}[{p['start']['kind']}]"
+                for p in cond["phases"]
+            ]
+            lines.append(f"    - {cond['name']}: " + " -> ".join(phase_parts))
+        else:
+            m = cond["model"]
+            clock = m["execution"]["clock"]
+            lines.append(
+                f"    - {cond['name']}: {m['id']} (clock={clock}, budget={cond['budget']})"
+            )
+    return "\n".join(lines)
+
+
+def _format_game_entry_text(entry: dict) -> str:
+    lines = [f"Game: {entry.get('id', '?')} — {entry.get('name', '')}"]
+    family = entry.get("family", "barrett")
+    implemented = entry.get("implemented", True)
+    lines.append(f"  Family:     {family} (implemented={implemented})")
+    for label, key in (
+        ("Choices", "adaptive_choices"),
+        ("Learning", "source_learning"),
+        ("Status", "mechanism_status"),
+        ("Profile", "profile"),
+    ):
+        if entry.get(key):
+            lines.append(f"  {label + ':':<11} {entry[key]}")
+    if entry.get("modules"):
+        modules = entry["modules"]
+        mod_names = ", ".join(sorted(modules)) if isinstance(modules, dict) else str(modules)
+        lines.append(f"  Modules:    {mod_names}")
+    if entry.get("source_questions"):
+        lines.append("  Questions:  " + ", ".join(entry["source_questions"]))
+    return "\n".join(lines)
+
+
+def _format_status_text(result: dict) -> str:
+    schema = result.get("schema_version", "?")
+    overall = result.get("status", "?")
+    trials = result.get("trials", [])
+    header = (
+        f"Run: {result['path']} (schema {schema}, status={overall})"
+        if "path" in result
+        else f"Run status: {overall} (schema {schema})"
+    )
+    counts: dict[str, int] = {}
+    for trial in trials:
+        st = trial.get("status", "unknown")
+        counts[st] = counts.get(st, 0) + 1
+    breakdown = ", ".join(f"{c} {s}" for s, c in sorted(counts.items()))
+    lines = [
+        header,
+        f"  Trials: {len(trials)} total" + (f" ({breakdown})" if breakdown else ""),
+    ]
+    for trial in trials:
+        if "phases" in trial:
+            phase_summary = ", ".join(
+                f"{p['id']}:{p.get('phase_position', p.get('position', 0))}/{p.get('budget', '?')}({p.get('status', '?')})"
+                for p in trial["phases"]
+            )
+            lines.append(
+                f"    - {trial['condition']} [seed={trial['seed']}]: "
+                f"{trial.get('status', '?')} [{phase_summary}]"
+            )
+        else:
+            lines.append(
+                f"    - {trial['condition']} [seed={trial['seed']}]: "
+                f"{trial.get('status', '?')} "
+                f"(position={trial.get('position', 0)}/{trial.get('budget', '?')})"
+            )
+    return "\n".join(lines)
+
+
+def _format_evaluate_text(result: dict) -> str:
+    from .system import format_evaluation_line
+
+    lines = [f"Evaluation: {result.get('path', '?')}"]
+    trials = result.get("trials", [])
+    if not trials:
+        lines.append("  (no evaluated checkpoints)")
+        return "\n".join(lines)
+    for trial in trials:
+        cond, seed = trial.get("condition", "?"), trial.get("seed", "?")
+        if "phases" in trial:
+            for phase in trial["phases"]:
+                summary = format_evaluation_line(phase.get("evaluation", {}))
+                lines.append(
+                    f"  - {cond} [seed={seed}] / {phase['id']} (pos={phase.get('position', '?')}): {summary}"
+                )
+        else:
+            summary = format_evaluation_line(trial.get("evaluation", {}))
+            lines.append(f"  - {cond} [seed={seed}]: {summary}")
+    return "\n".join(lines)
+
+
+def _format_text(command: str, result, args) -> str:
+    from .domain import format_model_summary
+
+    if command == "catalogue":
+        if isinstance(result, list):
+            if args.kind == "games":
+                return "\n".join(_format_games_text(result))
+            if args.kind == "presets":
+                return "\n".join(_format_presets_text(result))
+            return "\n".join(_format_coverage_text(result))
+        sections = [
+            "\n".join(_format_games_text(result.get("games", []))),
+            "\n".join(_format_presets_text(result.get("presets", []))),
+            "\n".join(_format_coverage_text(result.get("molecular_coverage", []))),
+        ]
+        return "\n\n".join(sections)
+    if command in {"describe", "resolve"} and isinstance(result, dict):
+        if result.get("kind") == "model":
+            return format_model_summary(result)
+        if result.get("kind") == "experiment":
+            return _format_experiment_text(result)
+        return _format_game_entry_text(result)
+    if command == "verify" and isinstance(result, dict):
+        status = "VALID" if result.get("valid") else "INVALID"
+        lines = [f"{status}: {result.get('path', '?')}"]
+        for err in result.get("errors", []):
+            lines.append(f"  - {err}")
+        return "\n".join(lines)
+    if command in {"status", "run", "resume"} and isinstance(result, dict):
+        return _format_status_text(result)
+    if command == "evaluate" and isinstance(result, dict):
+        return _format_evaluate_text(result)
+    if command == "sources" and isinstance(result, list):
+        lines = [f"Sources ({len(result)}):"]
+        for entry in result:
+            sid = entry.get("id", "?")
+            title = entry.get("title") or entry.get("citation") or entry.get("work", "")
+            locator = entry.get("doi") or entry.get("url") or entry.get("pages", "")
+            suffix = f" ({locator})" if locator else ""
+            lines.append(f"  [{sid}] {title}{suffix}")
+        return "\n".join(lines)
+    if command == "init" and isinstance(result, dict):
+        return (
+            f"Workspace:     {result.get('workspace', '?')}\n"
+            f"Configuration: {result.get('configuration', '?')}"
+        )
+    if command == "schema" and isinstance(result, dict):
+        lines = []
+        for key, value in result.items():
+            if isinstance(value, dict):
+                lines.append(f"[{key}]")
+                for subk, subv in value.items():
+                    lines.append(f"  {subk}: {subv}")
+            else:
+                lines.append(f"{key}: {value}")
+        return "\n".join(lines)
+    return json.dumps(result, indent=2, allow_nan=False)
+
+
+def _emit(command: str, result, args) -> None:
+    if args.format == "text":
+        print(_format_text(command, result, args))
+    else:
+        print(json.dumps(result, indent=2, allow_nan=False))
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if _legacy(argv):
@@ -348,9 +589,28 @@ def main(argv=None):
         action="version",
         version=f"%(prog)s {__version__}",
     )
+    parser.add_argument(
+        "--format",
+        choices=["json", "text"],
+        default="json",
+        help="Output format (default: json)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
-    cat_cmd = sub.add_parser(
-        "catalogue", help="List source-grounded built-in, situated and molecular entries"
+
+    def _add_format(cmd):
+        cmd.add_argument(
+            "--format",
+            choices=["json", "text"],
+            default=argparse.SUPPRESS,
+            help="Output format (default: json)",
+        )
+        return cmd
+
+    cat_cmd = _add_format(
+        sub.add_parser(
+            "catalogue",
+            help="List source-grounded built-in, situated and molecular entries",
+        )
     )
     cat_cmd.add_argument(
         "--summary",
@@ -377,9 +637,12 @@ def main(argv=None):
         default="all",
         help="Filter catalogue output to one source or runtime family",
     )
-    sub.add_parser("sources", help="List cited sources and protocol locators")
-    schema_cmd = sub.add_parser(
-        "schema", help="Print machine-readable schemas for model and experiment declarations"
+    _add_format(sub.add_parser("sources", help="List cited sources and protocol locators"))
+    schema_cmd = _add_format(
+        sub.add_parser(
+            "schema",
+            help="Print machine-readable schemas for model and experiment declarations",
+        )
     )
     schema_cmd.add_argument(
         "target",
@@ -387,24 +650,32 @@ def main(argv=None):
         choices=["all", "model", "experiment", "phase"],
         default="all",
     )
-    describe_cmd = sub.add_parser(
-        "describe", help="Inspect a game ID, preset, or TOML declaration"
+    describe_cmd = _add_format(
+        sub.add_parser(
+            "describe", help="Inspect a game ID, preset, or TOML declaration"
+        )
     )
     describe_cmd.add_argument(
         "subject", help="Game ID, preset identifier, or TOML path"
     )
-    resolve_cmd = sub.add_parser(
-        "resolve", help="Resolve a preset or TOML declaration into canonical JSON"
+    resolve_cmd = _add_format(
+        sub.add_parser(
+            "resolve", help="Resolve a preset or TOML declaration into canonical JSON"
+        )
     )
     resolve_cmd.add_argument("subject", help="Preset identifier or TOML path")
-    init = sub.add_parser(
-        "init", help="Create workspace directories and an editable experiment TOML"
+    init = _add_format(
+        sub.add_parser(
+            "init", help="Create workspace directories and an editable experiment TOML"
+        )
     )
     init.add_argument("directory", nargs="?", default=".")
     init.add_argument("--model", default="sig.demo")
     init.add_argument("--budget", type=int, default=100)
-    running = sub.add_parser(
-        "run", help="Run a model or TOML study in a new timestamped directory"
+    running = _add_format(
+        sub.add_parser(
+            "run", help="Run a model or TOML study in a new timestamped directory"
+        )
     )
     running.add_argument("subject")
     running.add_argument("--directory", default="runs")
@@ -417,9 +688,11 @@ def main(argv=None):
         ("verify", "Verify archived file hashes and checkpoint consistency"),
         ("evaluate", "Evaluate archived trial checkpoints on detached state"),
     ):
-        sub.add_parser(name, help=help_text).add_argument("directory")
-    continuing = sub.add_parser(
-        "resume", help="Continue archived trials, optionally adding budget"
+        _add_format(sub.add_parser(name, help=help_text)).add_argument("directory")
+    continuing = _add_format(
+        sub.add_parser(
+            "resume", help="Continue archived trials, optionally adding budget"
+        )
     )
     continuing.add_argument("directory")
     continuing.add_argument("--additional-budget", type=float)
@@ -507,14 +780,14 @@ def main(argv=None):
             result = Run.load(args.directory).status()
         elif args.command == "verify":
             result = Run.load(args.directory).verify()
-            print(json.dumps(result, indent=2, allow_nan=False))
+            _emit(args.command, result, args)
             return 0 if result["valid"] else 1
         else:
             result = Run.load(args.directory).evaluate()
     except (ValueError, KeyError, OSError, TypeError, ImportError) as error:
         print(f"sg: {error}", file=sys.stderr)
         return 2
-    print(json.dumps(result, indent=2, allow_nan=False))
+    _emit(args.command, result, args)
     return (
         1
         if isinstance(result, dict) and result.get("status") == "complete_with_failures"

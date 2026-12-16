@@ -197,6 +197,36 @@ def workspace(path: str | Path = "runs/default") -> Workspace:
     return Workspace(path).init()
 
 
+def _format_condition_summary(label: str, entry: dict[str, Any]) -> str:
+    replicates = entry.get("replicates", 0)
+    failed = entry.get("failed", 0)
+    metrics = entry.get("metrics", {})
+    headline = None
+    for preferred in ("success_probability", "ecg_success_rate", "mean_reward"):
+        if preferred in metrics:
+            headline = preferred
+            break
+    if headline is None and metrics:
+        headline = sorted(metrics)[0]
+    parts = [f"n={replicates}"]
+    if failed:
+        parts.append(f"failed={failed}")
+    header = f"    {label} ({', '.join(parts)})"
+    if headline is None:
+        return header
+    stat = metrics[headline]
+    mean = stat["mean"]
+    detail = f"{headline}={mean:.4f}"
+    if stat.get("n", 0) > 1:
+        detail += f" [min={stat['minimum']:.4f}, max={stat['maximum']:.4f}]"
+    threshold = entry.get("threshold")
+    if isinstance(threshold, dict):
+        detail += (
+            f"; threshold {threshold['reached']}/{threshold['evaluated']} reached"
+        )
+    return f"{header}: {detail}"
+
+
 @dataclass(frozen=True)
 class Run:
     """Handle to an archived schema 2 or schema 3 study directory."""
@@ -320,6 +350,53 @@ class Run:
     def resume(self, additional_budget: int | float | None = None) -> Run:
         """Continue archived trials in this run, optionally adding ``additional_budget``."""
         return resume(self.path, additional_budget=additional_budget)
+
+    def summary(self) -> str:
+        """Return a read-only, human-readable summary of this archived Run."""
+        manifest = self.status()
+        schema = manifest.get("schema_version", "?")
+        overall = manifest.get("status", "?")
+        trials = manifest.get("trials", [])
+        counts: dict[str, int] = {}
+        for trial in trials:
+            state = trial.get("status", "unknown")
+            counts[state] = counts.get(state, 0) + 1
+        breakdown = ", ".join(f"{count} {state}" for state, count in sorted(counts.items()))
+        lines = [
+            f"Run: {self.path} (schema {schema}, status={overall})",
+            f"  Trials: {len(trials)} total" + (f" ({breakdown})" if breakdown else ""),
+        ]
+        resumptions = manifest.get("resumptions", [])
+        if resumptions:
+            lines.append(f"  Resumptions: {len(resumptions)}")
+        results_path = self.path / "results.json"
+        if results_path.is_file():
+            summary_block = _read(results_path).get("summary", {})
+            if summary_block:
+                lines.append("  Summary:")
+                if schema == 3:
+                    for condition, phases in summary_block.items():
+                        for phase_id, entry in phases.items():
+                            lines.append(
+                                _format_condition_summary(f"{condition} / {phase_id}", entry)
+                            )
+                else:
+                    for condition, entry in summary_block.items():
+                        lines.append(_format_condition_summary(condition, entry))
+        return "\n".join(lines)
+
+    def __repr__(self) -> str:
+        manifest_path = self.path / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = self._manifest()
+                return (
+                    f"Run(path={str(self.path)!r}, schema={manifest['schema_version']}, "
+                    f"status={manifest.get('status')!r}, trials={len(manifest.get('trials', []))})"
+                )
+            except (ValueError, KeyError, OSError):
+                pass
+        return f"Run(path={str(self.path)!r})"
 
 
 def _execute_trial(root, trial, condition, analysis):

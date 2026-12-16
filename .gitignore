@@ -5,6 +5,7 @@ __pycache__/
 .DS_Store
 runs/**
 !runs/**/
+!runs/README.md
 !runs/**/experiment.toml
 # Full campaign inputs and outputs are retained in hashed study archives.
 runs/core-exploration/**

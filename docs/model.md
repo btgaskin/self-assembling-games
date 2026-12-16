@@ -1,5 +1,7 @@
 # Games, organisation and realised dispositions
 
+> **Note:** This page documents the lower-level kernel object model (`ModelSpecification`, `Simulation`, `Runtime`). Most users should start with the v0.2 public API (`Model`, `System`, `Experiment`, `Run`) in [Architecture](architecture.md) and [TOML Experiments & Ordered Phases](experiments.md).
+
 Every executable simulation has a `model_instance`. Its four objects have
 specific responsibilities in construction and execution:
 
