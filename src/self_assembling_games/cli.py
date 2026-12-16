@@ -125,7 +125,7 @@ def _schemas() -> dict:
                 "resources",
                 "capabilities",
             ],
-            "runtimes": ["builtin", "situated", "self_assembling_games.toylife"],
+            "runtimes": ["builtin", "situated"],
             "clocks": ["encounters", "generations", "time"],
             "source_kinds": [
                 "demonstration",
@@ -230,10 +230,6 @@ def _catalogue_payload(summary: bool, kind: str, family: str):
     from .registry import catalogue, profiles
     from .finite_profiles import adaptive_profiles, finite_catalogue
     from .situated import ECG_MODEL, situated_catalogue
-    from .toylife import (
-        presets as molecular_presets,
-        coverage as molecular_coverage,
-    )
 
     encounter_games = catalogue()
     finite_barrett_ids = {g["id"] for g in finite_catalogue("barrett")}
@@ -255,7 +251,6 @@ def _catalogue_payload(summary: bool, kind: str, family: str):
         {"id": ECG_MODEL["id"], "model": "ECG", "runtime": "situated"},
         {"id": "ecg.scripted", "model": "ECG", "runtime": "situated"},
     ]
-    toylife_presets = molecular_presets()
 
     if family == "barrett":
         games = [g for g in encounter_games if g["id"] not in EXTENSION_IDS]
@@ -274,22 +269,9 @@ def _catalogue_payload(summary: bool, kind: str, family: str):
     elif family == "situated":
         games = situated_games
         preset_rows = situated_presets
-    elif family == "toylife":
-        games = []
-        preset_rows = toylife_presets
     else:
         games = encounter_games + finite_catalogue() + situated_games
-        preset_rows = (
-            encounter_presets
-            + all_adaptive
-            + situated_presets
-            + toylife_presets
-        )
-
-    coverage_rows = molecular_coverage()
-    if family != "all" and family != "toylife":
-        game_ids = {g["id"] for g in games}
-        coverage_rows = [row for row in coverage_rows if row["id"] in game_ids]
+        preset_rows = encounter_presets + all_adaptive + situated_presets
 
     if summary:
         seen_ids: set[str] = set()
@@ -335,21 +317,14 @@ def _catalogue_payload(summary: bool, kind: str, family: str):
             }
             for p in preset_rows
         ]
-        coverage_rows = [
-            {"id": c["id"], "support": c["support"], "tasks": c["tasks"]}
-            for c in coverage_rows
-        ]
 
     if kind == "games":
         return games
     if kind == "presets":
         return preset_rows
-    if kind == "coverage":
-        return coverage_rows
     return {
         "games": games,
         "presets": preset_rows,
-        "molecular_coverage": coverage_rows,
     }
 
 
@@ -370,8 +345,6 @@ def _format_presets_text(rows: list[dict]) -> list[str]:
         preset_id = str(row.get("id", "?"))
         model_id = str(row.get("model", "-"))
         runtime = str(row.get("runtime", "builtin"))
-        if runtime == "self_assembling_games.toylife":
-            runtime = "toylife"
         extra = [
             str(row[key])
             for key in ("method", "kind")
@@ -379,16 +352,6 @@ def _format_presets_text(rows: list[dict]) -> list[str]:
         ]
         suffix = f" ({', '.join(extra)})" if extra else ""
         lines.append(f"  {preset_id:<44} {model_id:<14} {runtime:<9}{suffix}")
-    return lines
-
-
-def _format_coverage_text(rows: list[dict]) -> list[str]:
-    lines = [f"Molecular coverage ({len(rows)}):"]
-    for row in rows:
-        game_id = str(row.get("id", "?"))
-        support = str(row.get("support", "?"))
-        tasks = ", ".join(row.get("tasks", [])) or "-"
-        lines.append(f"  {game_id:<16} {support:<18} {tasks}")
     return lines
 
 
@@ -508,13 +471,10 @@ def _format_text(command: str, result, args) -> str:
         if isinstance(result, list):
             if args.kind == "games":
                 return "\n".join(_format_games_text(result))
-            if args.kind == "presets":
-                return "\n".join(_format_presets_text(result))
-            return "\n".join(_format_coverage_text(result))
+            return "\n".join(_format_presets_text(result))
         sections = [
             "\n".join(_format_games_text(result.get("games", []))),
             "\n".join(_format_presets_text(result.get("presets", []))),
-            "\n".join(_format_coverage_text(result.get("molecular_coverage", []))),
         ]
         return "\n\n".join(sections)
     if command in {"describe", "resolve"} and isinstance(result, dict):
@@ -609,7 +569,7 @@ def main(argv=None):
     cat_cmd = _add_format(
         sub.add_parser(
             "catalogue",
-            help="List source-grounded built-in, situated and molecular entries",
+            help="List source-grounded built-in and situated entries",
         )
     )
     cat_cmd.add_argument(
@@ -619,9 +579,9 @@ def main(argv=None):
     )
     cat_cmd.add_argument(
         "--kind",
-        choices=["all", "games", "presets", "coverage"],
+        choices=["all", "games", "presets"],
         default="all",
-        help="Return only games, presets, molecular coverage, or all",
+        help="Return only games, presets, or all",
     )
     cat_cmd.add_argument(
         "--family",
@@ -632,7 +592,6 @@ def main(argv=None):
             "skyrms",
             "constructed",
             "situated",
-            "toylife",
         ],
         default="all",
         help="Filter catalogue output to one source or runtime family",

@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from .adaptive import adaptive_method
+from .adaptive import adaptive_method, is_custom_population_dynamic
 from .finite import FiniteGame, distribution
 from .finite_profiles import AdaptiveProfile
 from .specification import ModelSpecification
@@ -121,7 +121,9 @@ class EvolutionSimulation:
                 "source_note": "Paper discusses separate/grouped/shared populations; role weights and rates are explicit library choices.",
             },
             "adaptive_law": {
-                "status": "paper_defined",
+                "status": "custom_registered"
+                if is_custom_population_dynamic(self.method.id)
+                else "paper_defined",
                 "method": self.method.id,
                 "source": self.method.source,
             },
@@ -180,6 +182,10 @@ class EvolutionSimulation:
             "candidate_classification": (
                 "mutation_selection_stationary_candidate"
                 if self.method.id == "replicator_mutator.birth_uniform"
+                or (
+                    is_custom_population_dynamic(self.method.id)
+                    and self.protocol["mutation_rate"] > 0
+                )
                 else "selection_stationary_candidate"
             )
             if stationary

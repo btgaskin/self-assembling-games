@@ -252,6 +252,9 @@ class Simulation:
         specification = ModelSpecification.from_profile(
             simulation.profile
         ).restore_declaration(declaration)
+        initial = specification.to_dict()["realisation"]["initial_conditions"]
+        simulation.runtime.initial_weight = initial["table_weight"]
+        simulation.runtime.initial_reference = initial["reference"]
         simulation.model_instance = ModelInstance(
             specification,
             specification.game_definition,

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
+import copy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -197,6 +199,242 @@ def workspace(path: str | Path = "runs/default") -> Workspace:
     return Workspace(path).init()
 
 
+_COMPARE_EXTRA_SCALARS = (
+    "mutual_information",
+    "expected_net_payoff",
+    "normalized_expected_payoff",
+    "ecg_success_rate",
+    "mean_reward",
+    "mean_fitness",
+    "expected_exchanges",
+    "expected_terms",
+)
+_COMPARE_NONZERO_ONLY_SCALARS = frozenset({"expected_exchanges", "expected_terms"})
+_COMPARE_EXTRA_MAPPINGS = (
+    "expected_owner_returns",
+    "owner_returns",
+    "expected_returns",
+    "mean_reproduction_fitness",
+)
+
+
+def _format_budget_value(value: Any) -> str:
+    if isinstance(value, float):
+        return f"{value:g}"
+    return str(value)
+
+
+def _format_extras(extras: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for key, value in extras.items():
+        if isinstance(value, dict):
+            inner = ", ".join(f"{k}:{v:.3f}" for k, v in value.items())
+            parts.append(f"{key}={{{inner}}}")
+        elif isinstance(value, float):
+            parts.append(f"{key}={value:.4f}")
+        else:
+            parts.append(f"{key}={value}")
+    return "; ".join(parts)
+
+
+class Comparison(Sequence[dict[str, Any]]):
+    """Structured, printable cross-condition comparison returned by ``Run.compare()``."""
+
+    def __init__(
+        self,
+        path: Path,
+        schema_version: int,
+        metric: str,
+        rows: list[dict[str, Any]],
+    ) -> None:
+        self.path = Path(path)
+        self.schema_version = schema_version
+        self.metric = metric
+        self._rows = copy.deepcopy(rows)
+
+    @property
+    def rows(self) -> list[dict[str, Any]]:
+        """Return a detached list of comparison row dictionaries."""
+        return copy.deepcopy(self._rows)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a detached, JSON-serializable comparison dictionary."""
+        return {
+            "path": str(self.path),
+            "schema_version": self.schema_version,
+            "metric": self.metric,
+            "rows": self.rows,
+        }
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __getitem__(self, index: int | slice) -> Any:
+        return copy.deepcopy(self._rows[index])
+
+    def __repr__(self) -> str:
+        return (
+            f"Comparison(path={str(self.path)!r}, schema={self.schema_version}, "
+            f"metric={self.metric!r}, rows={len(self._rows)})"
+        )
+
+    def __str__(self) -> str:
+        lines = [
+            f"Comparison: {self.path} (schema {self.schema_version}, metric={self.metric})"
+        ]
+        if not self._rows:
+            lines.append("  (no conditions)")
+            return "\n".join(lines)
+        has_threshold = any(row.get("threshold") is not None for row in self._rows)
+        has_extras = any(bool(row.get("extras")) for row in self._rows)
+        label_header = "Condition / Phase" if self.schema_version == 3 else "Condition"
+        headers = [label_header, "Seeds", "Clock:Budget", self.metric]
+        if has_threshold:
+            headers.append("Threshold")
+        if has_extras:
+            headers.append("Extras")
+        table_rows: list[list[str]] = []
+        for row in self._rows:
+            label = (
+                f"{row['condition']} / {row['phase']}"
+                if row.get("phase") is not None
+                else str(row["condition"])
+            )
+            seeds_str = (
+                f"{row['evaluated']}/{row['seeds']}"
+                if row["failed"]
+                else str(row["seeds"])
+            )
+            budget_str = f"{row['clock']}:{_format_budget_value(row['budget'])}"
+            if row["mean"] is None:
+                metric_str = "-"
+            elif row.get("ci_95") is not None:
+                lo, hi = row["ci_95"]
+                metric_str = f"{row['mean']:.4f} [{lo:.4f}, {hi:.4f}]"
+            else:
+                metric_str = f"{row['mean']:.4f}"
+            cells = [label, seeds_str, budget_str, metric_str]
+            if has_threshold:
+                th = row.get("threshold")
+                if th is None:
+                    cells.append("-")
+                else:
+                    med = (
+                        f"med={_format_budget_value(th['median_time'])}"
+                        if th.get("median_time") is not None
+                        else "censored"
+                    )
+                    cells.append(f"{th['reached']}/{th['evaluated']} ({med})")
+            if has_extras:
+                cells.append(_format_extras(row.get("extras", {})) or "-")
+            table_rows.append(cells)
+        widths = [
+            max(len(headers[i]), *(len(r[i]) for r in table_rows))
+            for i in range(len(headers))
+        ]
+        header_line = "  ".join(h.ljust(widths[i]) for i, h in enumerate(headers))
+        sep_line = "  ".join("-" * widths[i] for i in range(len(headers)))
+        lines.append(header_line)
+        lines.append(sep_line)
+        for r in table_rows:
+            lines.append("  ".join(r[i].ljust(widths[i]) for i in range(len(headers))))
+        return "\n".join(lines)
+
+
+def _extract_extras(
+    metric: str,
+    summary_metrics: dict[str, Any],
+    trial_entries: list[dict[str, Any]],
+) -> dict[str, Any]:
+    extras: dict[str, Any] = {}
+    for key in _COMPARE_EXTRA_SCALARS:
+        if key != metric and key in summary_metrics:
+            val = summary_metrics[key]["mean"]
+            if key in _COMPARE_NONZERO_ONLY_SCALARS and val == 0:
+                continue
+            extras[key] = val
+    for key in _COMPARE_EXTRA_MAPPINGS:
+        if key == metric:
+            continue
+        collected: dict[str, list[float]] = {}
+        for entry in trial_entries:
+            mapping = entry.get("evaluation", {}).get(key)
+            if isinstance(mapping, dict):
+                for sub_k, sub_v in mapping.items():
+                    if (
+                        isinstance(sub_v, (int, float))
+                        and not isinstance(sub_v, bool)
+                        and math.isfinite(sub_v)
+                    ):
+                        collected.setdefault(str(sub_k), []).append(float(sub_v))
+        if collected:
+            averaged = {
+                sub_k: statistics.mean(vals) for sub_k, vals in sorted(collected.items())
+            }
+            if (
+                key == "mean_reproduction_fitness"
+                and extras.get("expected_returns") == averaged
+            ):
+                continue
+            extras[key] = averaged
+    return extras
+
+
+def _build_compare_row(
+    *,
+    condition: str,
+    phase: str | None,
+    clock: str,
+    budget: int | float,
+    summary_entry: dict[str, Any],
+    trial_entries: list[dict[str, Any]],
+    metric: str,
+) -> dict[str, Any]:
+    metrics = summary_entry.get("metrics", {})
+    stat = metrics.get(metric)
+    threshold_summary = summary_entry.get("threshold")
+    threshold_info = None
+    if isinstance(threshold_summary, dict):
+        hit_times = [
+            entry["threshold"]["first_observed_position"]
+            for entry in trial_entries
+            if isinstance(entry.get("threshold"), dict)
+            and entry["threshold"].get("reached")
+            and entry["threshold"].get("first_observed_position") is not None
+        ]
+        threshold_info = {
+            "reached": threshold_summary["reached"],
+            "evaluated": threshold_summary["evaluated"],
+            "fraction": (
+                threshold_summary["reached"] / threshold_summary["evaluated"]
+                if threshold_summary["evaluated"]
+                else 0.0
+            ),
+            "budget_censored": threshold_summary["budget_censored"],
+            "median_time": statistics.median(hit_times) if hit_times else None,
+            "wilson_interval": list(threshold_summary["wilson_interval"]),
+        }
+    return {
+        "condition": condition,
+        "phase": phase,
+        "seeds": summary_entry.get("replicates", len(trial_entries)),
+        "evaluated": summary_entry.get("evaluated", 0),
+        "failed": summary_entry.get("failed", 0),
+        "clock": clock,
+        "budget": budget,
+        "metric": metric,
+        "mean": stat["mean"] if stat is not None else None,
+        "standard_deviation": stat["standard_deviation"] if stat is not None else None,
+        "minimum": stat["minimum"] if stat is not None else None,
+        "maximum": stat["maximum"] if stat is not None else None,
+        "ci_95": list(stat["bootstrap_interval"])
+        if stat is not None and stat.get("bootstrap_interval") is not None
+        else None,
+        "threshold": threshold_info,
+        "extras": _extract_extras(metric, metrics, trial_entries),
+    }
+
+
 def _format_condition_summary(label: str, entry: dict[str, Any]) -> str:
     replicates = entry.get("replicates", 0)
     failed = entry.get("failed", 0)
@@ -350,6 +588,84 @@ class Run:
     def resume(self, additional_budget: int | float | None = None) -> Run:
         """Continue archived trials in this run, optionally adding ``additional_budget``."""
         return resume(self.path, additional_budget=additional_budget)
+
+    def compare(
+        self,
+        *,
+        metric: str = "success_probability",
+        phase: str | None = None,
+    ) -> Comparison:
+        """Return a printable cross-condition comparison over completed results."""
+        if not isinstance(metric, str) or not metric:
+            raise ValueError("metric must be a nonempty string")
+        manifest = self._manifest()
+        schema = manifest["schema_version"]
+        results_path = self.path / "results.json"
+        if not results_path.is_file():
+            raise ValueError("Run has no completed results.json to compare")
+        results = _read(results_path)
+        resolved = _read(self.path / "resolved.json")
+        summary_block = results.get("summary", {})
+        trials = results.get("trials", [])
+        rows: list[dict[str, Any]] = []
+        if schema == 3:
+            extension_total = sum(
+                entry.get("additional_budget", 0)
+                for entry in results.get("resumptions", [])
+            )
+            for condition in resolved["conditions"]:
+                cname = condition["name"]
+                cond_summary = summary_block.get(cname, {})
+                cond_trials = [t for t in trials if t.get("condition") == cname]
+                for idx, phase_decl in enumerate(condition["phases"]):
+                    pid = phase_decl["id"]
+                    if phase is not None and pid != phase:
+                        continue
+                    phase_trials = [
+                        p
+                        for t in cond_trials
+                        for p in t.get("phases", [])
+                        if p.get("id") == pid
+                    ]
+                    budget = phase_decl["budget"] + (
+                        extension_total if idx == len(condition["phases"]) - 1 else 0
+                    )
+                    rows.append(
+                        _build_compare_row(
+                            condition=cname,
+                            phase=pid,
+                            clock=phase_decl["model"]["execution"]["clock"],
+                            budget=budget,
+                            summary_entry=cond_summary.get(pid, {}),
+                            trial_entries=phase_trials,
+                            metric=metric,
+                        )
+                    )
+        else:
+            extra_budget = sum(
+                entry.get("additional_budget", 0)
+                for entry in manifest.get("resumptions", [])
+            )
+            for condition in resolved["conditions"]:
+                cname = condition["name"]
+                cond_trials = [t for t in trials if t.get("condition") == cname]
+                budget = (
+                    cond_trials[0]["budget"]
+                    if cond_trials and "budget" in cond_trials[0]
+                    else condition["budget"] + extra_budget
+                )
+                rows.append(
+                    _build_compare_row(
+                        condition=cname,
+                        phase=None,
+                        clock=condition["model"]["execution"]["clock"],
+                        budget=budget,
+                        summary_entry=summary_block.get(cname, {}),
+                        trial_entries=cond_trials,
+                        metric=metric,
+                    )
+                )
+        return Comparison(self.path, schema, metric, rows)
 
     def summary(self) -> str:
         """Return a read-only, human-readable summary of this archived Run."""

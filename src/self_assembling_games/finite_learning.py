@@ -119,6 +119,58 @@ class ReinforcementSimulation:
         self.exchanges += outcome.exchanges
         return outcome
 
+    def step_traced(self) -> dict[str, Any]:
+        """Execute one encounter identically to ``step()`` and return structured trace details."""
+        before_weights = {k: v.copy() for k, v in self._realisation.weights.items()}
+        provider = _Sampling(self._realisation, self._realisation.rng)
+        outcome = self.game.encounter(provider)
+        self._realisation.adapt(provider, outcome)
+        self.plays += 1
+        self.successes += int(outcome.success)
+        self.recent.append(outcome.success)
+        for r, value in zip(self.game.roles, outcome.returns):
+            self.return_totals[r] += value
+        self.terms += outcome.terms
+        self.exchanges += outcome.exchanges
+        updates = []
+        for address, old in before_weights.items():
+            new = self._realisation.weights[address]
+            if not np.array_equal(old, new):
+                updates.append(
+                    {
+                        "address": address,
+                        "weights_before": old.tolist(),
+                        "weights_after": new.tolist(),
+                    }
+                )
+        result: dict[str, Any] = {
+            "clock": "encounters",
+            "position": self.plays,
+            "draws": [
+                {
+                    "role": role,
+                    "context": context,
+                    "option": self.game.decision(role, context).options[option_idx],
+                }
+                for role, context, option_idx in provider.draws
+            ],
+            "outcome": {
+                "success": bool(outcome.success),
+                "returns": {
+                    role: float(value)
+                    for role, value in zip(self.game.roles, outcome.returns)
+                },
+                "terms": int(outcome.terms),
+                "exchanges": int(outcome.exchanges),
+            },
+            "updates": updates,
+        }
+        if provider.plan_indices is not None:
+            result["plan_indices"] = {
+                role: int(idx) for role, idx in provider.plan_indices.items()
+            }
+        return result
+
     def run(
         self, *, plays: int | None = None, output=None, **invalid
     ) -> dict[str, Any]:

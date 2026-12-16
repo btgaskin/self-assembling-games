@@ -29,9 +29,13 @@ def validate_separate_payoffs(profile, states, actions):
         raise ValueError(
             "Separate returns require owner_payoffs, feedback_payoffs and success_matrix"
         )
-    if profile.learner["rule"] not in {"R1", "SIGNED"}:
+    from ..learners import is_custom_rule
+
+    if profile.learner["rule"] not in {"R1", "SIGNED"} and not is_custom_rule(
+        profile.learner["rule"]
+    ):
         raise ValueError(
-            "Recipient-local payoff profiles support R1 or SIGNED learning"
+            "Recipient-local payoff profiles support R1 or SIGNED learning (or a custom registered learning rule)"
         )
     declaration = game_definition(profile.model).initial_organisation(p)
     modules = declaration["owners"]

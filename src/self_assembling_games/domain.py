@@ -374,9 +374,7 @@ def model(identifier: str | Model | dict[str, Any], **overrides: Any) -> Model:
         identifier.get("runtime", "builtin")
         if isinstance(identifier, dict)
         else (
-            "self_assembling_games.toylife"
-            if identifier.lower().startswith("toylife.")
-            else "situated"
+            "situated"
             if identifier.lower() in ("ecg", "ecg-inspired", "ecg.demo", "ecg.scripted")
             else "builtin"
         )

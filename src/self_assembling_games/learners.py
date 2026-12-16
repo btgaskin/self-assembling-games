@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import copy
+import json
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 from .core import Feedback, Runtime, Table
 
@@ -20,11 +25,88 @@ DEFAULTS = {
     "DISCOUNT": {"error": 0.0, "floor": 1.0},
 }
 
+_ASSIGNMENT_RULES = frozenset({"R6", "WSLS", "WSLR", "STRATEGY_WSLR"})
+_CUSTOM_RULES: dict[str, dict[str, Any]] = {}
+
+
+def register_learning_rule(
+    name: str,
+    update_fn: Callable[[Runtime, Table, Feedback], None],
+    *,
+    defaults: dict[str, Any] | None = None,
+    uses_assignment: bool = False,
+    overwrite: bool = False,
+) -> str:
+    """Register a custom conditional learning rule for ``barrett.conditional`` tables.
+
+    ``update_fn(runtime, table, feedback)`` mutates ``table`` (weights, current
+    assignment, and/or reference); ``table.validate()`` runs automatically afterward.
+    """
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Learning rule name must be a nonempty string")
+    if not callable(update_fn):
+        raise TypeError("Learning rule update_fn must be callable")
+    if type(uses_assignment) is not bool:
+        raise ValueError("uses_assignment must be a Boolean")
+    if name in DEFAULTS:
+        raise ValueError(f"Built-in learning rule cannot be overwritten: {name}")
+    if name in _CUSTOM_RULES and not overwrite:
+        raise ValueError(f"Learning rule already registered: {name}")
+    resolved_defaults: dict[str, Any] = {}
+    if defaults is not None:
+        if not isinstance(defaults, dict):
+            raise ValueError("Learning rule defaults must be a dictionary")
+        if "rule" in defaults:
+            raise ValueError("Learning rule defaults must not contain 'rule'")
+        resolved_defaults = json.loads(json.dumps(defaults, allow_nan=False))
+    _CUSTOM_RULES[name] = {
+        "update": update_fn,
+        "defaults": resolved_defaults,
+        "uses_assignment": uses_assignment,
+    }
+    return name
+
+
+def unregister_learning_rule(name: str) -> None:
+    """Remove a previously registered custom learning rule."""
+    if name in DEFAULTS:
+        raise ValueError(f"Built-in learning rule cannot be unregistered: {name}")
+    if name not in _CUSTOM_RULES:
+        raise KeyError(f"Unknown custom learning rule: {name}")
+    del _CUSTOM_RULES[name]
+
+
+def is_custom_rule(name: str | None) -> bool:
+    """Return True if ``name`` is a currently registered custom learning rule."""
+    return isinstance(name, str) and name in _CUSTOM_RULES
+
+
+def registered_rules() -> set[str]:
+    """Return the set of all built-in and registered custom learning rule names."""
+    return set(DEFAULTS) | set(_CUSTOM_RULES)
+
+
+def rule_uses_assignment(name: str | None) -> bool:
+    """Return True if ``name`` maintains a persistent per-table option assignment."""
+    if name in _ASSIGNMENT_RULES:
+        return True
+    return isinstance(name, str) and name in _CUSTOM_RULES and bool(
+        _CUSTOM_RULES[name]["uses_assignment"]
+    )
+
 
 def resolved_parameters(configuration):
+    rule = configuration.get("rule")
+    base = (
+        DEFAULTS[rule]
+        if rule in DEFAULTS
+        else copy.deepcopy(_CUSTOM_RULES[rule]["defaults"])
+        if rule in _CUSTOM_RULES
+        else {}
+    )
     return {
         "error": 0.0,
-        **DEFAULTS.get(configuration.get("rule"), {}),
+        **base,
         **configuration,
     }
 
@@ -145,8 +227,11 @@ UPDATES = {
 
 
 def update(runtime: Runtime, table: Table, feedback: Feedback) -> None:
-    try:
-        operation = UPDATES[table.learner["rule"]]
-    except KeyError:
-        raise ValueError(f"Unsupported learner rule {table.learner['rule']}") from None
+    rule = table.learner["rule"]
+    if rule in UPDATES:
+        operation = UPDATES[rule]
+    elif rule in _CUSTOM_RULES:
+        operation = _CUSTOM_RULES[rule]["update"]
+    else:
+        raise ValueError(f"Unsupported learner rule {rule}")
     operation(runtime, table, feedback)

@@ -297,7 +297,7 @@ class PopulationRealisation:
         )
 
     def _validate_birth_domain(self) -> None:
-        if self.method.id != "replicator_mutator.birth_uniform":
+        if not self.method.nonnegative_returns:
             return
         if self.game.payoff_matrices is not None:
             minimum = min(float(m.min()) for m in self.game.payoff_matrices)

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from .adaptive import adaptive_method
-from .finite import FiniteGame
+from .adaptive import adaptive_method, is_custom_population_dynamic
+from .finite import FiniteDecision, FiniteGame, ParticipantOutcome
 
 
 @dataclass
@@ -128,7 +130,15 @@ class AdaptiveProfile:
             or not 0 <= mutation <= 1
         ):
             raise ValueError("mutation_rate must be in [0,1]")
-        if self.method != "replicator_mutator.birth_uniform" and mutation:
+        if self.kind == "paper_game" and is_custom_population_dynamic(self.method):
+            raise ValueError(
+                "Custom population dynamics require demonstration or deliberate_variant source kind"
+            )
+        if (
+            self.method != "replicator_mutator.birth_uniform"
+            and not is_custom_population_dynamic(self.method)
+            and mutation
+        ):
             raise ValueError("mutation_rate belongs to the birth-mutation method")
         allowed_budgets = {
             "max_role_strategies",
@@ -161,6 +171,17 @@ class AdaptiveProfile:
 
 
 _CUSTOM_FACTORIES: dict[str, tuple[Callable[..., FiniteGame], dict[str, Any]]] = {}
+_CUSTOM_DEFAULTS: dict[str, dict[str, Any]] = {}
+
+
+def is_custom_finite_game(identifier: str | None) -> bool:
+    """Return True if ``identifier`` is a registered custom finite game."""
+    return isinstance(identifier, str) and identifier in _CUSTOM_FACTORIES
+
+
+def custom_game_defaults(identifier: str) -> dict[str, Any]:
+    """Return a detached copy of default parameters for a custom finite game."""
+    return copy.deepcopy(_CUSTOM_DEFAULTS.get(identifier, {}))
 
 
 def register_finite_game(
@@ -170,6 +191,7 @@ def register_finite_game(
     family: str,
     description: str,
     source: str,
+    overwrite: bool = False,
 ) -> None:
     """Register an additional declared game without changing adaptive backends.
 
@@ -181,7 +203,7 @@ def register_finite_game(
     if (
         identifier.startswith(("SK-", "ML-"))
         or identifier in {g["id"] for g in catalogue()}
-        or identifier in _CUSTOM_FACTORIES
+        or (identifier in _CUSTOM_FACTORIES and not overwrite)
     ):
         raise ValueError(f"Game already registered/reserved: {identifier}")
     if not identifier or not callable(factory) or not family or not source:
@@ -192,6 +214,137 @@ def register_finite_game(
         factory,
         {"id": identifier, "family": family, "name": description, "source": source},
     )
+
+
+def unregister_finite_game(identifier: str) -> None:
+    """Remove a previously registered custom finite game."""
+    if identifier not in _CUSTOM_FACTORIES:
+        raise KeyError(f"Unknown custom finite game: {identifier}")
+    del _CUSTOM_FACTORIES[identifier]
+    _CUSTOM_DEFAULTS.pop(identifier, None)
+
+
+def _normalize_decisions(items: Sequence[Any]) -> tuple[FiniteDecision, ...]:
+    normalized: list[FiniteDecision] = []
+    for item in items:
+        if isinstance(item, FiniteDecision):
+            normalized.append(item)
+        elif isinstance(item, (tuple, list)) and len(item) == 3:
+            role, context, options = item
+            normalized.append(
+                FiniteDecision(str(role), str(context), tuple(options), str(role))
+            )
+        elif isinstance(item, (tuple, list)) and len(item) == 4:
+            role, context, options, module = item
+            normalized.append(
+                FiniteDecision(str(role), str(context), tuple(options), str(module))
+            )
+        else:
+            raise ValueError(
+                "Each decision must be a FiniteDecision or a (role, context, options[, module]) tuple"
+            )
+    return tuple(normalized)
+
+
+def _encounter_accepts_parameters(fn: Callable[..., Any]) -> bool:
+    sig = inspect.signature(fn)
+    positional = [
+        p
+        for p in sig.parameters.values()
+        if p.kind
+        in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+    ]
+    has_varargs = any(
+        p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values()
+    )
+    return has_varargs or len(positional) >= 2
+
+
+def define_game(
+    name: str,
+    *,
+    roles: Sequence[str],
+    decisions: Sequence[Any] | Callable[[dict[str, Any]], Sequence[Any]],
+    encounter: Callable[..., ParticipantOutcome],
+    description: str = "",
+    default_parameters: dict[str, Any] | None = None,
+    source: str = "custom",
+    overwrite: bool = False,
+) -> str:
+    """Define and register a custom finite game usable across all finite realisations.
+
+    Works immediately with ``model(name, ...)`` across ``finite.conditional``,
+    ``finite.complete_plan``, ``population.complete_plan``, and
+    ``population.multilocus``.
+    """
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Game name must be a nonempty string")
+    role_tuple = tuple(roles)
+    if not role_tuple or any(not isinstance(r, str) or not r for r in role_tuple):
+        raise ValueError("roles must be a nonempty sequence of nonempty strings")
+    if not callable(encounter):
+        raise TypeError("encounter must be callable")
+    defaults = copy.deepcopy(default_parameters or {})
+    if not isinstance(defaults, dict):
+        raise ValueError("default_parameters must be a dictionary")
+    accepts_params = _encounter_accepts_parameters(encounter)
+    if not callable(decisions):
+        static_decisions = _normalize_decisions(decisions)
+    else:
+        static_decisions = None
+
+    def factory(
+        parameters: dict[str, Any] | None = None,
+        *,
+        fixed_decisions: dict[str, list[float]] | None = None,
+        **budgets: Any,
+    ) -> FiniteGame:
+        merged = copy.deepcopy(defaults)
+        if parameters:
+            merged.update(copy.deepcopy(parameters))
+        resolved_decisions = (
+            _normalize_decisions(decisions(copy.deepcopy(merged)))
+            if static_decisions is None
+            else static_decisions
+        )
+
+        def interaction(provider: Any) -> ParticipantOutcome:
+            if accepts_params:
+                return encounter(provider, merged)
+            return encounter(provider)
+
+        return FiniteGame(
+            id=name,
+            roles=role_tuple,
+            decisions=resolved_decisions,
+            interaction=interaction,
+            parameters=merged,
+            fidelity={
+                "game": {
+                    "status": "explicit_custom",
+                    "source": [source],
+                    "questions": [],
+                }
+            },
+            fixed_decisions=copy.deepcopy(fixed_decisions or {}),
+            **budgets,
+        )
+
+    # Validate construction once up front against default parameters.
+    factory(defaults)
+    register_finite_game(
+        name,
+        factory,
+        family="custom",
+        description=description or f"Custom finite game {name}",
+        source=source,
+        overwrite=overwrite,
+    )
+    _CUSTOM_DEFAULTS[name] = defaults
+    return name
 
 
 def finite_catalogue(family: str | None = None) -> list[dict[str, Any]]:

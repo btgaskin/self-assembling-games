@@ -40,7 +40,6 @@ Issues = "https://github.com/btgaskin/self-assembling-games/issues"
 
 [project.optional-dependencies]
 evolution = ["scipy>=1.11"]
-toylife = ["toylife2>=0.1,<0.2"]
 dev = ["pytest>=8", "build>=1", "ruff>=0.12"]
 
 [project.scripts]

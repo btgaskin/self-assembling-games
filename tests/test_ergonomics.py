@@ -27,7 +27,7 @@ def test_model_repr_and_summary_do_not_construct_backends(monkeypatch):
         "create_backend",
         lambda *args, **kwargs: pytest.fail("Model.summary() must not construct backends"),
     )
-    for preset in ("sig.demo", "sk-sig.r1.demo", "ml-coord.deterministic.demo", "ecg.demo", "toylife.boolean.nand"):
+    for preset in ("sig.demo", "sk-sig.r1.demo", "ml-coord.deterministic.demo", "ecg.demo"):
         spec = model(preset)
         r = repr(spec)
         s = spec.summary()
@@ -370,6 +370,8 @@ def test_public_front_door_exports_intact():
         "Experiment",
         "Run",
         "System",
+        "Trace",
+        "Comparison",
         "model",
         "experiment",
         "load",
@@ -379,6 +381,12 @@ def test_public_front_door_exports_intact():
         "evaluate",
         "resume",
         "export_component",
+        "define_game",
+        "unregister_finite_game",
+        "register_learning_rule",
+        "unregister_learning_rule",
+        "register_population_dynamic",
+        "unregister_population_dynamic",
     }
     assert front_door <= set(sg.__all__)
     for name in sg.__all__:

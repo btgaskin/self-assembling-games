@@ -115,6 +115,8 @@ class ModelSpecification:
                 raise ValueError(
                     "Functional role declarations must agree with the game definition"
                 )
+            initial_weight = rp.pop("initial_weight", 1.0)
+            initial_reference = rp.pop("initial_reference", 0.0)
             profile = Profile(
                 game.id + ".native",
                 game.id,
@@ -123,6 +125,8 @@ class ModelSpecification:
                 kind=source.kind,
                 source=list(source.identifiers),
                 assumptions=list(source.assumptions),
+                initial_weight=initial_weight,
+                initial_reference=initial_reference,
             )
         else:
             allowed = {
@@ -326,14 +330,14 @@ class ModelSpecification:
         )
         if rid == "barrett.conditional":
             gp = definition.resolve_parameters(gp)
-            from .learners import resolved_parameters
+            from .learners import resolved_parameters, rule_uses_assignment
 
             effective = resolved_parameters(rp)
             initial_conditions = {
-                "table_weight": 1.0,
-                "reference": 0.0,
+                "table_weight": float(profile.initial_weight),
+                "reference": float(profile.initial_reference),
                 "assignment": "uniform_option"
-                if rp["rule"] in {"R6", "WSLS", "WSLR", "STRATEGY_WSLR"}
+                if rule_uses_assignment(rp["rule"])
                 else None,
             }
         else:

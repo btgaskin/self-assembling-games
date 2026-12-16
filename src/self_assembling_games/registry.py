@@ -61,9 +61,16 @@ class Profile:
     plays: int = 10_000
     source: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
+    initial_weight: float = 1.0
+    initial_reference: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
-        return copy.deepcopy(vars(self))
+        result = copy.deepcopy(vars(self))
+        if result["initial_weight"] == 1.0:
+            result.pop("initial_weight")
+        if result["initial_reference"] == 0.0:
+            result.pop("initial_reference")
+        return result
 
     def validate(self) -> None:
         from .definitions import game_definition

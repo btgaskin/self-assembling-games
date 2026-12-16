@@ -1,6 +1,6 @@
 # Agent & Contributor Guide
 
-This repository provides a source-grounded laboratory for studying **self-assembling games**—how organized interactions, signaling conventions, compositionality, computation, and inquiry assemble recursively from adaptive decisions across conditional reinforcement, evolutionary dynamics, multilocus genetics, situated worlds, and toy chemistry.
+This repository provides a source-grounded laboratory for studying **self-assembling games**—how organized interactions, signaling conventions, compositionality, computation, and inquiry assemble recursively from adaptive decisions across conditional reinforcement, evolutionary dynamics, multilocus genetics, and situated worlds.
 
 ## Scientific Invariants
 
@@ -8,10 +8,10 @@ Follow these contracts whenever adding, modifying, or experimenting with models:
 
 - **Preserve source semantics**: Keep each model's observations, option sets, feedback recipients, timing, and adaptive rules intact. Any deliberate departure must be declared explicitly as `demonstration` or `deliberate_variant` in configuration and documentation.
 - **Distinguish organism, module, and role**: Several models place multiple functional modules inside one organism (`owners`), separate from encounter slots (`roles`). Do not collapse ownership into role names.
-- **Keep policy distinct from disposition**: Equal immediate choice probabilities can arise from different urn masses, complete-plan correlations, persistent assignments, inherited haplotype linkage, or chemical histories. Always treat full realised state—not just normalized policies—as the checkpoint.
+- **Keep policy distinct from disposition**: Equal immediate choice probabilities can arise from different urn masses, complete-plan correlations, persistent assignments, or inherited haplotype linkage. Always treat full realised state—not just normalized policies—as the checkpoint.
 - **Treat source gaps as named questions**: Unresolved operational choices (`Q1–Q13` in `docs/sources.md` and `SKQ1–SKQ6` in `docs/finite-dynamics.md`) stay gated against `book_literal`, `source_resolved`, and `paper_game` declarations until a supporting source resolves them.
 - **Keep pretrained state and feedback explicit**: Specify which modules are frozen or trainable in each phase, and remember that thawing a module only enables learning when the interaction routes feedback to its decisions.
-- **Separate measurements and clocks**: Report cumulative training accuracy, windowed accuracy, detached exact/sampled policy evaluation, participant utility, and reproductive fitness by their actual definitions. Never equate native clocks (`encounters`, evolutionary `time`, `generations`, chemical updates).
+- **Separate measurements and clocks**: Report cumulative training accuracy, windowed accuracy, detached exact/sampled policy evaluation, participant utility, and reproductive fitness by their actual definitions. Never equate native clocks (`encounters`, evolutionary `time`, `generations`).
 - **Retain provenance**: Archive resolved declarations, seeds, source identifiers, component hashes, and phase histories with experimental outputs.
 - **Write concretely and conservatively**: Describe purpose, mechanism, conditions, and observed results positively while preserving material uncertainty and *how-possible* explanatory scope.
 
@@ -64,5 +64,4 @@ pytest -q
 ```
 
 - `tests/data/domain_refactor_baseline.json` pins SHA-256 digests of initial/final state, RNG, metrics, and events for 63 discrete pre-refactor profiles, and `tests/data/evolution_refactor_baseline.json` pins exact structural digests and tolerance-bounded numerical trajectories for the 22 continuous ODE (`EvolutionSimulation`) profiles. Do not alter existing preset defaults or execution orders unintentionally.
-- `tests/test_toylife_coverage.py` enforces 100% coverage of all registered game IDs in `src/self_assembling_games/toylife/coverage.py`.
 - `tests/test_source_register.py` enforces synchronization between `sources/chapters.json` and `src/self_assembling_games/data/chapters.json`, and checks that every registered preset resolves bibliographic references via `data/sources.json`.

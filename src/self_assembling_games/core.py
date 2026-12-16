@@ -320,7 +320,9 @@ class Runtime:
             frozen=frozen,
             reference=self.initial_reference,
         )
-        if learner["rule"] in {"R6", "WSLS", "WSLR", "STRATEGY_WSLR"}:
+        from .learners import rule_uses_assignment
+
+        if rule_uses_assignment(learner["rule"]):
             table.current = options[
                 self.chance(
                     "initial_assignment:" + identity, [1 / len(options)] * len(options)

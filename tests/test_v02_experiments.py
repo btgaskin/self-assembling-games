@@ -289,7 +289,7 @@ def test_cli_discovery_summary_filtering_sources_and_schema(capsys):
     assert main(["catalogue", "--summary"]) == 0
     compact_text = capsys.readouterr().out
     compact = json.loads(compact_text)
-    assert set(compact) == {"games", "presets", "molecular_coverage"}
+    assert set(compact) == {"games", "presets"}
     assert len(compact_text) < 40_000
     assert len(compact["games"]) == 51
     assert len({row["id"] for row in compact["games"]}) == 51

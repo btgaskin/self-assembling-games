@@ -27,11 +27,11 @@ One of the central lessons of studying self-assembling games computationally is 
 
 Consider the simplest possible case: a sender choosing between two signals with equal probability, 50/50. Two urn learners with propensity weights `(1, 1)` and `(100, 100)` produce the exact same observable choices on the current encounter. Yet a single successful play shifts the first learner to `67/33`, while barely nudging the second to `50.2/49.8`. One is still plastic; the other is heavily committed.
 
-This small contrast points toward a broader methodological lesson that spans three distinct strata. Rather than collapsing implementation weight and physical chemistry under a single undifferentiated metaphor, it helps to separate the three levels at which realised state shapes what can assemble:
+This small contrast points toward a broader methodological lesson that spans three distinct strata. Rather than collapsing implementation weight and situated embodiment under a single undifferentiated metaphor, it helps to separate the three levels at which realised state shapes what can assemble:
 
 1. **Algorithmic and representational state.** Even within classical reinforcement models, the internal state storing an agent's dispositions alters convergence speed and vulnerability to traps: accumulated urn mass (`R1`), subtractive punishment (`R2`), alternating reward-and-punishment phases (`R3`), moving reference points (`R4`), dynamically invented signal types (`R5`), persistent conditional assignments held until failure forces a resample (`R6`), or complete-plan mixtures that preserve correlations across decision contexts.
 2. **Organisational and genetic transmission.** Holding the functional task fixed while changing how dispositions are grouped and inherited alters which conventions are reachable and how reliably they persist. Multiple functional modules can reside inside a single organism (`owners`—for instance, an executive module and two basic senders sharing one body) or belong to separate individuals sampled from distinct populations. In the library's genetic assays, conditional acts are expressed from **haploid** multilocus genotypes whose alleles are shuffled by recombination and sampled by finite-population Wright–Fisher drift, coupling traits that independent urn learners update separately.
-3. **Physical and situated substrate.** Classical signaling games stipulate observation channels, roles, and signal alphabets in advance. Moving to a situated world or a chemical system changes the substrate itself: in discrete-time colour-board coordination (`ECG`, inspired by Scott-Phillips, Kirby, and Ritchie, 2009), all actions are unlabeled ordinary movements with no built-in `send` action, raising the question of how communication can be recruited from ordinary world behavior; in optional `toyLIFE` assays, a single persistent protein pool spans observation, delay, and feedback phases within one organism, raising the question of how cue retention and conditional control arise from chemistry never labeled as "memory" or "gates."
+3. **Situated worlds (`ECG`).** Classical signaling games stipulate observation channels, roles, and signal alphabets in advance. Moving to a situated world changes the interface itself: in discrete-time colour-board coordination (`ECG`, inspired by Scott-Phillips, Kirby, and Ritchie, 2009), all actions are unlabeled ordinary movements with no built-in `send` action, raising the question of how communication can be recruited from ordinary world behavior and retained controller history.
 
 To keep these distinctions explicit without creating terminological tangles, every model in this framework declares four separate things:
 
@@ -39,7 +39,7 @@ To keep these distinctions explicit without creating terminological tangles, eve
 |---|---|---|
 | **Interaction** | Observations, legal actions, turn order, world transitions, task success, and feedback targets | Separates what participants can actually see and do from what the researcher inspects |
 | **Organisation** | Organism ownership (`owners`), functional modules, encounter slots, and population matching | Distinguishes one animal hosting several modules from separate agents sampled from populations |
-| **Realisation** | What holds the live state that produces behavior (urns, complete plans, haplotypes, local memory, chemical pools) | Keeps observable policy distinct from adaptive state (mass, correlations, linkage, chemical history) |
+| **Realisation** | What holds the live state that produces behavior (urns, complete plans, haplotypes, local memory) | Keeps observable policy distinct from adaptive state (mass, correlations, linkage, controller history) |
 | **Adaptation** | How experience or reproduction alters realised state | Keeps reinforcement credit, participant utility, scalar task success, and reproductive fitness distinct |
 
 ---
@@ -67,7 +67,7 @@ Communication does not always occur under pure common interest. Comparing diverg
 Beyond single-shot signaling, you can ask when agents learn to ask questions and terminate discourse under turn costs or restricted answer vocabularies (`ASK`, `DIAL`), how partner choice coevolves with conventions (`VIS`, `STAG`, `FFSR`), how empirical and social reliability shape epistemic consultation networks (`INQ`), and when an outer learner discovers which inner learning rule suits a fixed versus changing environment (`BOX`, `CHANGE`, `META-RULE`, `META-ORACLE`).
 
 ### 7. Holding the task fixed while varying realisation and substrate
-Using the shared finite core, haploid multilocus genetics, situated worlds, and optional `toyLIFE` chemistry, you can hold an interaction constant and ask what changes when dispositions are realized as conditional urns vs. complete plans (under matched role or table mass), deterministic haplotype recursions vs. finite haploid Wright–Fisher drift under varying recombination (`ML-COORD`, `ML-TRANSFER`, `ML-COMPOSE`), or persistent vs. phase-reset chemical pools.
+Using the shared finite core, haploid multilocus genetics, and situated worlds, you can hold an interaction constant and ask what changes when dispositions are realized as conditional urns vs. complete plans (under matched role or table mass), deterministic haplotype recursions vs. finite haploid Wright–Fisher drift under varying recombination (`ML-COORD`, `ML-TRANSFER`, `ML-COMPOSE`), or retained vs. reset controller memory in situated environments.
 
 ---
 
@@ -103,9 +103,9 @@ Two concrete controls from the bundled studies show why making these transitions
 `self-assembling-games` is built as a secondary instrument to make this mode of inquiry concrete, reproducible, and accessible to both human researchers and AI agents:
 
 - **One unified workflow (`Model` $\to$ `Experiment` $\to$ `Run`)**: Python and TOML resolve to identical immutable declarations before any random draw occurs. Every run archives original inputs, resolved configurations, crash-safe checkpoints, hash-linked verification receipts, and replicate summaries.
-- **Broad source-grounded coverage**: 41 encounter catalogue entries (34 executable, 58 profiles) spanning Barrett's chapters B1–B13 plus LaCroix, O'Connor, and conflict comparators; 28 finite-game entries (49 adaptive profiles) spanning Skyrms (2009), Barrett adapters, and haploid multilocus genetic assays; a situated private-board fixture (`ECG`); and 20 `toyLIFE` molecular presets mapped across all 51 catalogue cases.
+- **Broad source-grounded coverage**: 41 encounter catalogue entries (34 executable, 58 profiles) spanning Barrett's chapters B1–B13 plus LaCroix, O'Connor, and conflict comparators; 28 finite-game entries (49 adaptive profiles) spanning Skyrms (2009), Barrett adapters, and haploid multilocus genetic assays; and a situated private-board fixture (`ECG`)—51 registered game models in total.
 - **Executable epistemic hygiene**: Open operational questions from the literature—`Q1–Q13` in [docs/sources.md](sources.md) and `SKQ1–SKQ6` in [docs/finite-dynamics.md](finite-dynamics.md)—are enforced as runtime gates; source-reproduction profiles cannot silently adopt unverified defaults, and demonstrations or deliberate variants carry their assumptions explicitly.
-- **Honest measurements and clocks**: Cumulative training accuracy, bounded windows, and detached exact or sampled policy evaluations are reported separately. Native clocks (encounters, continuous evolutionary time, discrete generations, chemical updates) are never silently equated.
+- **Honest measurements and clocks**: Cumulative training accuracy, bounded windows, and detached exact or sampled policy evaluations are reported separately. Native clocks (encounters, continuous evolutionary time, discrete generations) are never silently equated.
 
 ---
 
@@ -114,7 +114,6 @@ Two concrete controls from the bundled studies show why making these transitions
 Keeping the method honest means stating clearly what this framework does *not* yet settle:
 
 - **Emergent signalhood without pre-assigned channels**: The situated colour-board fixture (`ecg.demo`) establishes private observations, synchronous movement, and restorable mid-encounter state with random and scripted controllers. Demonstrating acquired signalhood requires adding adaptive local controllers and causal sensitivity interventions on how partners use each other's actions.
-- **Multicellular chemical organisation**: The optional `toyLIFE` adapter evolves one genome with a single shared protein pool per organism. Chemically realized sender–receiver conventions and modular composition require an explicit multi-compartment or multi-participant organisational model.
 - **Thawed-component coadaptation**: Freezing and thawing modules is explicit, but thawing an imported module only causes it to learn when the enclosing interaction also routes feedback to its decisions—an explicit design choice for coadaptation studies.
 - **Long book-horizon reproductions**: Historical benchmark profiles with million- to hundred-million-play horizons remain registered with their open protocol parameters rather than asserted as completed reproductions.
 
@@ -126,7 +125,8 @@ These boundaries are invitations. Whether you approach self-assembling games fro
 
 - [README](../README.md) — installation, quickstart, and documentation map
 - [Architecture](architecture.md) — the four-component model, state vs. policy, and extension contracts
-- [Catalogue](catalogue.md) — complete index of all 51 games across Barrett, Skyrms, extensions, multilocus, situated, and molecular families
+- [Catalogue](catalogue.md) — core 7-rung spine and complete index of all 51 games across Barrett, Skyrms, extensions, multilocus, and situated families
+- [Extending the Library](extending.md) — recipes for `define_game`, `register_learning_rule`, `register_population_dynamic`, and situated controllers
 - [Experiments & Phases](experiments.md) — TOML workflows, schema 3 lifecycle phases, and verification receipts
 - [Source Register](sources.md) — chapter bibliographic anchors, antecedents, and named open questions (`Q1–Q13`)
 - [Finite Dynamics](finite-dynamics.md) — Skyrms finite games, replicator and complete-plan comparators, and named questions (`SKQ1–SKQ6`)

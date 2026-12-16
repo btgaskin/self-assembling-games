@@ -23,7 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     listing.add_argument("--experiments", action="store_true")
     listing.add_argument(
         "--family",
-        choices=["barrett", "skyrms", "constructed", "toylife", "all"],
+        choices=["barrett", "skyrms", "constructed", "all"],
         default="all",
     )
     sub.add_parser(
@@ -83,10 +83,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "list":
             from .finite_profiles import adaptive_profiles, finite_catalogue
-            from .toylife import (
-                presets as molecular_presets,
-                coverage as molecular_coverage,
-            )
 
             if args.experiments:
                 from .registry import reproduction_protocols
@@ -96,8 +92,6 @@ def main(argv: list[str] | None = None) -> int:
                         "Historical adaptive experiments remain source-gated; SKQ1"
                     )
                 result = reproduction_protocols()
-            elif args.family == "toylife":
-                result = molecular_coverage() if args.all else molecular_presets()
             elif args.family in {"skyrms", "constructed"}:
                 result = (
                     finite_catalogue(args.family)
@@ -110,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
                     + finite_catalogue("skyrms")
                     + finite_catalogue("constructed")
                     if args.all
-                    else profiles() + adaptive_profiles() + molecular_presets()
+                    else profiles() + adaptive_profiles()
                 )
             else:
                 result = catalogue() if args.all else profiles()

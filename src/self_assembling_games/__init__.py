@@ -2,9 +2,11 @@
 
 Primary v0.2 public API
 -----------------------
-Declarative models, bound systems, and archived multi-seed / multi-phase runs:
-    Model, Experiment, Run, System, model, experiment, load, save,
-    resolve, run, evaluate, resume, export_component
+Declarative models, bound systems, archived runs, and extensibility doors:
+    Model, Experiment, Run, System, Trace, Comparison,
+    model, experiment, load, save, resolve, run, evaluate, resume,
+    export_component, define_game, register_learning_rule,
+    register_population_dynamic
 
 Lower-level kernel & compatibility APIs
 ---------------------------------------
@@ -22,15 +24,32 @@ __version__ = "0.2.0"
 if TYPE_CHECKING:
     from pathlib import Path
 
-# --- Primary v0.2 public workflow -------------------------------------------
+# --- Primary v0.2 public workflow & extensibility doors ---------------------
+from .adaptive import (
+    AdaptiveMethod,
+    adaptive_method,
+    adaptive_methods,
+    register_population_dynamic,
+    unregister_population_dynamic,
+)
 from .component_artifacts import export_component
 from .config import load, save
 from .domain import Experiment, Model, experiment, model, resolve
-from .experiments import Run, resume as _resume_study, run
-from .system import System
+from .experiments import Comparison, Run, resume as _resume_study, run
+from .finite_profiles import (
+    AdaptiveProfile,
+    adaptive_profiles,
+    define_game,
+    finite_catalogue,
+    finite_game,
+    load_adaptive_profile,
+    register_finite_game,
+    unregister_finite_game,
+)
+from .learners import register_learning_rule, unregister_learning_rule
+from .system import System, Trace
 
 # --- Lower-level encounter, finite, evolutionary, and multilocus kernels ----
-from .adaptive import AdaptiveMethod, adaptive_method, adaptive_methods
 from .adaptive_experiments import adaptive_ensemble
 from .adaptive_runtime import build_adaptive, restore_adaptive
 from .artifacts import export_template, replay_trace
@@ -41,14 +60,6 @@ from .finite import FiniteDecision, FiniteGame, ParticipantOutcome
 from .finite_adapters import barrett_game
 from .finite_artifacts import import_frozen_decisions
 from .finite_learning import ReinforcementSimulation
-from .finite_profiles import (
-    AdaptiveProfile,
-    adaptive_profiles,
-    finite_catalogue,
-    finite_game,
-    load_adaptive_profile,
-    register_finite_game,
-)
 from .genetics import ExpressionMap, GenomeSpec, Locus, TransmissionSpec
 from .metrics import (
     conventional_kinds,
@@ -104,11 +115,13 @@ def evaluate(subject: Any, *args: Any, **parameters: Any) -> dict[str, Any]:
 
 
 __all__ = [
-    # Primary v0.2 public workflow
+    # Primary v0.2 public workflow & extensibility doors
     "Model",
     "Experiment",
     "Run",
     "System",
+    "Trace",
+    "Comparison",
     "model",
     "experiment",
     "load",
@@ -118,6 +131,12 @@ __all__ = [
     "evaluate",
     "resume",
     "export_component",
+    "define_game",
+    "unregister_finite_game",
+    "register_learning_rule",
+    "unregister_learning_rule",
+    "register_population_dynamic",
+    "unregister_population_dynamic",
     # Multilocus genetics
     "Locus",
     "GenomeSpec",

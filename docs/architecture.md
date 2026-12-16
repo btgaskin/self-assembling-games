@@ -43,9 +43,7 @@ Experiments archive resolved inputs and per-trial checkpoints in a timestamped s
 
 ## Extension sequence
 
-New experiments should first vary existing mechanisms through their declared parameters. A new interaction can use the situated protocol with the same lifecycle and run storage. A new realisation needs its own sufficient state and a compatible adaptation mechanism. Tests should compare uninterrupted and restored execution, verify observation boundaries, and show that inspection and evaluation preserve running state.
-
-The optional toyLIFE2 provider exposes sequence-to-structure-to-function through realisation, molecular/world transitions through interaction, and inherited variation through adaptation. Its declared apparatus maps observations to ligands and molecular readouts to actions. One organism owns one shared chemical pool; chemical state persists within episodes and organism-level selection acts between generations. See the [adapter guide](toylife.md) for task coverage, timing, fitness and evaluation controls. Additional compartments and continuous chemistry require their own explicit organisational and dynamical contracts.
+New experiments should first vary existing mechanisms through their declared parameters. For new games, learning rules, or continuous population dynamics, start with the built-in extensibility doors (`define_game`, `register_learning_rule`, `register_population_dynamic`) documented in [Extending the Library](extending.md). A new situated interaction can use the [situated protocol](situated-interactions.md) with the same lifecycle and run storage. A custom external runtime module can also plug directly into `Model` via `runtime = "my_pkg.my_runtime"` by implementing `resolve_model`, `create_backend`, and `restore_backend`. Tests should compare uninterrupted and restored execution, verify observation boundaries, and show that inspection and evaluation preserve running state.
 
 ## Comparisons supported by this structure
 

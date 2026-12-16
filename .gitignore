@@ -18,7 +18,7 @@ dist/
 .coverage
 htmlcov/
 .ruff_cache/
-.cache/toylife2/
+.cache/
 
 # Local development records
 .internal/

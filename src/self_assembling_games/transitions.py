@@ -94,6 +94,8 @@ def transition_system(system, target_model, transition):
         child = System(target, seed=system.seed, protocol=system.protocol)
     destination = _conditional(child)
     destination.runtime = Runtime.restore(source.runtime.state())
+    destination.runtime.initial_weight = source.runtime.initial_weight
+    destination.runtime.initial_reference = source.runtime.initial_reference
     destination.world = copy.deepcopy(source.world)
     destination.interaction = copy.deepcopy(source.interaction)
     destination.lineage = copy.deepcopy(source.lineage)

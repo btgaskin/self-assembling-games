@@ -5,6 +5,5 @@ recursive-include examples *.py
 recursive-include runs experiment.toml pilot.toml README.md
 recursive-exclude runs config.toml resolved.toml
 prune runs/core-exploration
-prune runs/review-studies
 prune runs/synthetic-exploration
 prune .internal

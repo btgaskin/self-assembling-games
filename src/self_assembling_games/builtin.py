@@ -12,7 +12,13 @@ from collections.abc import Mapping
 
 from .adaptive import adaptive_method
 from .definitions import game_definition
-from .finite_profiles import AdaptiveProfile, finite_game
+from .finite_profiles import (
+    AdaptiveProfile,
+    custom_game_defaults,
+    finite_game,
+    is_custom_finite_game,
+)
+from .learners import rule_uses_assignment
 from .registry import Profile, load_profile
 
 _FINITE_DEFAULTS = {
@@ -74,14 +80,36 @@ def _profile(model, protocol=None):
             raise ValueError(
                 "Barrett conditional realisation requires its Barrett interaction and reinforcement law"
             )
-        expected_initial = {
-            "initial_weight": 1.0,
-            "initial_reference": 0.0,
-            "initial_assignment": "uniform_option"
-            if ap.get("rule") in {"R6", "WSLS", "WSLR", "STRATEGY_WSLR"}
-            else "per_decision_sampling",
-        }
-        if rp and rp != expected_initial:
+        allowed_rp = {"initial_weight", "initial_reference", "initial_assignment"}
+        if rp.keys() - allowed_rp:
+            raise ValueError(
+                "Unknown Barrett realisation parameters: "
+                + ", ".join(sorted(rp.keys() - allowed_rp))
+            )
+        initial_weight = rp.get("initial_weight", 1.0)
+        initial_reference = rp.get("initial_reference", 0.0)
+        if (
+            isinstance(initial_weight, bool)
+            or not isinstance(initial_weight, (int, float))
+            or not math.isfinite(initial_weight)
+            or initial_weight <= 0
+        ):
+            raise ValueError("initial_weight must be finite and positive")
+        if (
+            isinstance(initial_reference, bool)
+            or not isinstance(initial_reference, (int, float))
+            or not math.isfinite(initial_reference)
+        ):
+            raise ValueError("initial_reference must be finite")
+        expected_assignment = (
+            "uniform_option"
+            if rule_uses_assignment(ap.get("rule"))
+            else "per_decision_sampling"
+        )
+        if (
+            "initial_assignment" in rp
+            and rp["initial_assignment"] != expected_assignment
+        ):
             raise ValueError(
                 "Barrett realisation uses declared initial table weight/reference and rule-dependent assignment"
             )
@@ -118,6 +146,8 @@ def _profile(model, protocol=None):
             plays=controls["plays"],
             source=list(source["identifiers"]),
             assumptions=list(source["assumptions"]),
+            initial_weight=float(initial_weight),
+            initial_reference=float(initial_reference),
         )
     if interaction["provider"] != "finite":
         raise ValueError(
@@ -176,11 +206,178 @@ def _profile(model, protocol=None):
     )
 
 
+def _apply_barrett_rule_override(base: dict, merged: dict, overrides: dict) -> dict:
+    """When overrides switch the conditional rule on a Barrett model, clear stale rule parameters."""
+    if base.get("realisation", {}).get("provider") != "barrett.conditional":
+        return merged
+    override_ap = overrides.get("adaptation", {}).get("parameters")
+    if not isinstance(override_ap, Mapping) or "rule" not in override_ap:
+        return merged
+    old_rule = base.get("adaptation", {}).get("parameters", {}).get("rule")
+    new_rule = override_ap["rule"]
+    if new_rule != old_rule:
+        merged["adaptation"]["parameters"] = copy.deepcopy(dict(override_ap))
+        explicit_rp = overrides.get("realisation", {}).get("parameters")
+        if not isinstance(explicit_rp, Mapping) or "initial_assignment" not in explicit_rp:
+            merged["realisation"]["parameters"]["initial_assignment"] = (
+                "uniform_option"
+                if rule_uses_assignment(new_rule)
+                else "per_decision_sampling"
+            )
+    return merged
+
+
+def _custom_finite_profile(identifier: str, overrides: dict | None = None):
+    """Build an AdaptiveProfile for a registered custom finite game name."""
+    changes = copy.deepcopy(overrides or {})
+    allowed_top = {
+        "id",
+        "interaction",
+        "organisation",
+        "realisation",
+        "adaptation",
+        "source",
+        "execution",
+        "resources",
+        "runtime",
+    }
+    if changes.keys() - allowed_top:
+        raise ValueError(
+            "Unknown built-in model fields: "
+            + ", ".join(sorted(changes.keys() - allowed_top))
+        )
+    if changes.get("runtime", "builtin") != "builtin":
+        raise ValueError("Built-in declarations require runtime='builtin'")
+    real_cfg = changes.get("realisation", {})
+    adapt_cfg = changes.get("adaptation", {})
+    inter_cfg = changes.get("interaction", {})
+    exec_cfg = changes.get("execution", {})
+    src_cfg = changes.get("source", {})
+    for layer_name, cfg, allowed_fields in (
+        ("interaction", inter_cfg, {"provider", "game", "parameters"}),
+        ("realisation", real_cfg, {"provider", "parameters"}),
+        ("adaptation", adapt_cfg, {"provider", "parameters"}),
+        ("source", src_cfg, {"kind", "identifiers", "assumptions", "questions", "references"}),
+        ("execution", exec_cfg, {"clock", "budget", "parameters"}),
+    ):
+        if not isinstance(cfg, Mapping):
+            raise ValueError(f"{layer_name} override must be a table")
+        if cfg.keys() - allowed_fields:
+            raise ValueError(
+                "Unknown " + layer_name + " fields: " + ", ".join(sorted(cfg.keys() - allowed_fields))
+            )
+    if inter_cfg.get("provider", "finite") != "finite":
+        raise ValueError("Built-in finite realisation requires the finite interaction provider")
+    if inter_cfg.get("game", identifier) != identifier:
+        raise ValueError("Custom finite interaction game differs from identifier")
+    req_real = real_cfg.get("provider")
+    req_adapt = adapt_cfg.get("provider")
+    default_method_for_real = {
+        "finite.conditional": "reinforcement.conditional.R1",
+        "finite.complete_plan": "reinforcement.strategy.R1",
+        "population.complete_plan": "replicator.continuous",
+        "population.multilocus": "haplotype.deterministic",
+    }
+    if req_adapt is not None:
+        method_id = req_adapt
+    elif req_real is not None:
+        if req_real not in default_method_for_real:
+            raise ValueError(f"Unsupported realisation for custom finite game: {req_real}")
+        method_id = default_method_for_real[req_real]
+    else:
+        method_id = "reinforcement.conditional.R1"
+    method = adaptive_method(method_id)
+    expected_real = {
+        "population_generations": "population.multilocus",
+        "population_evolution": "population.complete_plan",
+    }.get(
+        method.method_class,
+        "finite.complete_plan"
+        if method.representation == "complete_role_plans"
+        else "finite.conditional",
+    )
+    if req_real is not None and req_real != expected_real:
+        raise ValueError("Realisation representation and adaptation law disagree")
+    expected_clock = {
+        "population_generations": "generations",
+        "population_evolution": "time",
+    }.get(method.method_class, "encounters")
+    if "clock" in exec_cfg and exec_cfg["clock"] != expected_clock:
+        raise ValueError(f"Method {method.id} requires clock={expected_clock!r}")
+    gp = _merge(custom_game_defaults(identifier), inter_cfg.get("parameters", {}))
+    org = copy.deepcopy(changes.get("organisation", {}))
+    rp = copy.deepcopy(real_cfg.get("parameters", {}))
+    ap = copy.deepcopy(adapt_cfg.get("parameters", {}))
+    protocol = copy.deepcopy(exec_cfg.get("parameters", {}))
+    explicit_budget = exec_cfg.get("budget")
+    if explicit_budget is not None:
+        if (
+            isinstance(explicit_budget, bool)
+            or not isinstance(explicit_budget, (int, float))
+            or not math.isfinite(explicit_budget)
+            or explicit_budget < 0
+        ):
+            raise ValueError("Execution budget must be finite and nonnegative")
+        if expected_clock != "time" and not isinstance(explicit_budget, int):
+            raise ValueError("Discrete execution budgets require integers")
+        budget_key = {
+            "encounters": "plays",
+            "generations": "generations",
+            "time": "duration",
+        }[expected_clock]
+        protocol[budget_key] = 1 if explicit_budget == 0 else explicit_budget
+    fixed = rp.pop("fixed_decisions", {})
+    lineage = rp.pop("lineage", {})
+    genetics = {}
+    allowed_ap = (
+        {"transmission", "fitness"}
+        if method.method_class == "population_generations"
+        else {"mutation_rate"}
+        if method.method_class == "population_evolution"
+        else set()
+    )
+    if ap.keys() - allowed_ap:
+        raise ValueError(
+            "Unknown adaptation parameters: " + ", ".join(sorted(ap.keys() - allowed_ap))
+        )
+    if method.method_class == "population_generations":
+        genetics = {
+            k: rp.pop(k)
+            for k in list(rp)
+            if k in {"genome", "expression", "population_size"}
+        }
+        genetics.update(ap)
+    elif method.method_class == "population_evolution":
+        if "mutation_rate" in ap:
+            protocol["mutation_rate"] = ap["mutation_rate"]
+    protocol.update(rp)
+    profile = AdaptiveProfile(
+        changes.get("id", identifier),
+        identifier,
+        gp,
+        method=method.id,
+        population=org,
+        protocol=protocol,
+        fixed_decisions=fixed,
+        resources=copy.deepcopy(changes.get("resources", {})),
+        kind=src_cfg.get("kind", "demonstration"),
+        assumptions=list(src_cfg.get("assumptions", [])),
+        lineage=lineage,
+        genetics=genetics,
+    )
+    profile.validate()
+    return profile, explicit_budget, src_cfg
+
+
 def resolve_model(identifier: str | dict, overrides: dict | None = None) -> dict:
     """Resolve one preset or an explicit built-in declaration without sampling."""
     declared = None
+    custom_budget = None
+    custom_source = None
     if isinstance(identifier, Mapping) and "interaction" in identifier:
         declared = _merge(identifier, overrides or {})
+        if overrides:
+            declared = _apply_barrett_rule_override(identifier, declared, overrides)
         allowed = {
             "schema_version",
             "kind",
@@ -216,6 +413,11 @@ def resolve_model(identifier: str | dict, overrides: dict | None = None) -> dict
                 )
         profile = _profile(declared)
         profile.validate()
+    elif isinstance(identifier, str) and is_custom_finite_game(identifier):
+        profile, custom_budget, custom_source = _custom_finite_profile(
+            identifier, overrides
+        )
+        overrides = None
     else:
         profile = load_profile(identifier)
     if isinstance(profile, Profile):
@@ -235,10 +437,10 @@ def resolve_model(identifier: str | dict, overrides: dict | None = None) -> dict
         questions, identifiers = entry["source_questions"], profile.source
         ap = resolved_parameters(profile.learner)
         rp = {
-            "initial_weight": 1.0,
-            "initial_reference": 0.0,
+            "initial_weight": float(profile.initial_weight),
+            "initial_reference": float(profile.initial_reference),
             "initial_assignment": "uniform_option"
-            if ap["rule"] in {"R6", "WSLS", "WSLR", "STRATEGY_WSLR"}
+            if rule_uses_assignment(ap["rule"])
             else "per_decision_sampling",
         }
         rid, aid, provider = "barrett.conditional", "barrett.reinforcement", "barrett"
@@ -278,7 +480,9 @@ def resolve_model(identifier: str | dict, overrides: dict | None = None) -> dict
         org = copy.deepcopy(profile.population)
         gp = copy.deepcopy(profile.parameters)
         game = None
-        if profile.model.startswith(("SK-", "ML-")):
+        if profile.model.startswith(("SK-", "ML-")) or is_custom_finite_game(
+            profile.model
+        ):
             game = finite_game(profile)
             gp = copy.deepcopy(game.parameters)
             # These fields are derived by the named cost case. Keeping its
@@ -441,8 +645,19 @@ def resolve_model(identifier: str | dict, overrides: dict | None = None) -> dict
         result["source"]["questions"] = list(
             dict.fromkeys(required_questions + result["source"]["questions"])
         )
+    elif custom_source is not None:
+        if custom_budget is not None:
+            result["execution"]["budget"] = custom_budget
+        if custom_source:
+            required_questions = result["source"]["questions"]
+            result["source"] = _merge(result["source"], custom_source)
+            result["source"]["questions"] = list(
+                dict.fromkeys(required_questions + result["source"]["questions"])
+            )
     elif overrides:
-        return resolve_model(_merge(result, overrides))
+        merged = _merge(result, overrides)
+        merged = _apply_barrett_rule_override(result, merged, overrides)
+        return resolve_model(merged)
     from .sources import references
     resolved_references = references(result["source"]["identifiers"])
     if resolved_references:

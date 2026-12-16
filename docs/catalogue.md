@@ -1,6 +1,22 @@
 # Catalogue of games and assembly mechanisms
 
-This catalogue indexes all **51 registered game models** across Barrett's thirteen chapters, adjacent literature extensions, Skyrms' multi-sender/receiver finite games, constructed multilocus assays, and the situated colour-board fixture, alongside the **20 optional `toyLIFE` molecular presets**.
+This catalogue indexes all **51 registered game models** across Barrett's thirteen chapters, adjacent literature extensions, Skyrms' multi-sender/receiver finite games, constructed multilocus assays, and the situated colour-board fixture.
+
+## The 7-rung Core Spine
+
+If you are navigating the library for the first time, these seven anchor rungs span the recursive assembly ladder and cross-realisation comparisons:
+
+| Rung | Focus | Anchor games & presets |
+|---|---|---|
+| **1. Signaling & Conflict** | Conventions under common interest, divergent utilities, and signal costs | `SIG`, `sk-sig.*`, `gm16.table1.*`, `zbh13.*` |
+| **2. Precursors & Ritualization** | One-sided habits released into mutual signaling | `CUE`, `MAN` → `SIG` (`cue.demo`, `man.demo`) |
+| **3. Salience & Compositionality** | Jointly learning attention, activation, and compositional meaning | `SCOD`, `HIER`, `ATT-R` |
+| **4. Template Transfer** | Reusing frozen ordering and logic modules on fresh domains | `ORD` → `TR-ORD` / `TR-PART`, `NAND` → `TR-LOG` |
+| **5. Modular Composition / Polymerization** | Routing and chaining functional modules into larger circuits | `COMP-NAND` + `define_game` serial-chaining recipe ([Extending](extending.md)) |
+| **6. Discourse & Epistemic Networks** | Turn-taking questions, replies, and consultation networks | `ASK`, `DIAL`, `INQ` |
+| **7. Plasticity, Inheritance & Situated Worlds** | Signal invention, shifting payoffs, haploid genetics, and embodied boards | `INV`, `CHANGE`, `ML-*`, `ECG` |
+
+The complete 51-game reference tables follow below.
 
 In the Barrett chapter table below:
 - **Executable** indicates a runnable encounter model and registered demonstration/variant profiles exist.
@@ -113,7 +129,3 @@ All three assays support deterministic haplotype recursions (`haplotype.determin
 | ECG | `ecg.demo`, `ecg.scripted` | Two private colour boards; synchronous ordinary movement and finish actions | Constructed discrete-time variant inspired by Scott-Phillips, Kirby and Ritchie (2009), [doi:10.1016/j.cognition.2009.08.009](https://doi.org/10.1016/j.cognition.2009.08.009) |
 
 The [situated interaction guide](situated-interactions.md) defines board sampling, private observations, termination and truncation, local controller state, and exact checkpoint continuation.
-
-## Molecular `toyLIFE` task assays (20 presets; 51-case coverage inventory)
-
-The optional `toylife` runtime provides **20 executable presets** (`toylife.<task>` and `toylife.boolean.{nand,and,or,xor}`) across 16 task interfaces evolving a single shared protein pool per organism. `sg catalogue --summary --kind coverage` returns the complete **51-case coverage matrix** recording how each catalogue game relates to chemical task assays and what organisational or adaptive mechanisms remain required. See [toyLIFE adapter guide](toylife.md) and [task contracts](toylife-tasks.md).

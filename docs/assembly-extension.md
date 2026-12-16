@@ -94,7 +94,7 @@ centre while admitting useful comparison games.
 
 The present material interpretation lives in causal organisation and acquired
 state: each feedback event addresses a decision, each component has an interface,
-and each transformation records what it carries. Chemical realisations can implement
-such interfaces through the existing toyLIFE apparatus. New mappings require their
-own observation, timing and decoding specifications; multicellular organisation
-remains a later extension.
+and each transformation records what it carries. Extending this workflow to new
+games, learning rules, continuous dynamics, or situated controllers keeps those
+same boundaries explicit; see [Extending the Library](extending.md) and
+[Situated Interactions](situated-interactions.md).

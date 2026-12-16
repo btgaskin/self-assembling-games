@@ -33,9 +33,35 @@ def validate_barrett(profile):
     missing = [f for f in entry["required_fields"] if f not in profile.parameters]
     if missing:
         raise ValueError("Missing profile fields: " + ", ".join(missing))
+    from .learners import is_custom_rule
+
     rule = profile.learner.get("rule")
-    if rule not in RULES or rule not in entry["learners"]:
+    if is_custom_rule(rule):
+        if profile.kind in {"book_literal", "source_resolved"}:
+            raise ValueError(
+                f"Custom learning rule {rule} requires demonstration or deliberate_variant source kind"
+            )
+    elif rule not in RULES or rule not in entry["learners"]:
         raise ValueError(f"Learner {rule} is unsupported for {profile.model}")
+    if (
+        isinstance(profile.initial_weight, bool)
+        or not isinstance(profile.initial_weight, (int, float))
+        or not math.isfinite(profile.initial_weight)
+        or profile.initial_weight <= 0
+    ):
+        raise ValueError("initial_weight must be finite and positive")
+    if (
+        isinstance(profile.initial_reference, bool)
+        or not isinstance(profile.initial_reference, (int, float))
+        or not math.isfinite(profile.initial_reference)
+    ):
+        raise ValueError("initial_reference must be finite")
+    if (
+        profile.initial_weight != 1.0 or profile.initial_reference != 0.0
+    ) and profile.kind in {"book_literal", "source_resolved"}:
+        raise ValueError(
+            "Non-default initial_weight or initial_reference requires demonstration or deliberate_variant source kind"
+        )
     for name in ["reward", "punishment", "floor", "maximum"]:
         if name in profile.learner:
             value = profile.learner[name]
